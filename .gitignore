@@ -1,0 +1,8 @@
+backup_truoc_khi_sua_*/
+_scratch_cu/
+node_modules/
+*.bak
+*.tmp
+memoflash_data.json
+.DS_Store
+Thumbs.db

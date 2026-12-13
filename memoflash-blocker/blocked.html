@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đang tập trung · MemoFlash</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 1.5rem;
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #f3f5fb;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(124, 111, 247, 0.36), transparent 50%),
+        radial-gradient(circle at 82% 82%, rgba(16, 217, 160, 0.22), transparent 50%),
+        linear-gradient(135deg, #090b12 0%, #131726 100%);
+    }
+    .card {
+      width: 100%;
+      max-width: 520px;
+      padding: 2.25rem 2rem;
+      border-radius: 22px;
+      background: rgba(19, 23, 38, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+      text-align: center;
+      backdrop-filter: blur(12px);
+    }
+    .shield {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 1.1rem;
+      border-radius: 18px;
+      display: grid;
+      place-items: center;
+      font-size: 2rem;
+      background: rgba(124, 111, 247, 0.16);
+      border: 1px solid rgba(124, 111, 247, 0.35);
+    }
+    .site-pill {
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #ff6473;
+      background: rgba(255, 100, 115, 0.14);
+      border: 1px solid rgba(255, 100, 115, 0.28);
+      margin-bottom: 0.85rem;
+    }
+    h1 {
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.45rem;
+    }
+    .sub {
+      color: #a5aec4;
+      font-size: 0.92rem;
+      line-height: 1.5;
+      margin-bottom: 1.25rem;
+    }
+    .timer-box {
+      padding: 0.9rem 1rem;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 1.25rem;
+    }
+    .subj { font-size: 0.84rem; color: #a5aec4; margin-bottom: 0.2rem; }
+    .countdown {
+      font-size: 2rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #7c6ff7;
+    }
+    .quote {
+      font-size: 0.85rem;
+      font-style: italic;
+      color: #76809e;
+      margin-bottom: 1.5rem;
+      line-height: 1.45;
+    }
+    .actions {
+      display: flex;
+      gap: 0.65rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    button {
+      border: none;
+      border-radius: 11px;
+      padding: 0.72rem 1.35rem;
+      font: inherit;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s, filter 0.15s;
+    }
+    button:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .btn-primary {
+      background: linear-gradient(135deg, #7c6ff7, #a855f7);
+      color: #fff;
+      box-shadow: 0 6px 20px rgba(124, 111, 247, 0.35);
+    }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f3f5fb;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="shield" id="shieldIcon">🛡️</div>
+    <div class="site-pill" id="siteBadge">trang gây xao nhãng</div>
+    <h1 id="heading">Đang trong giờ tập trung!</h1>
+    <p class="sub" id="subText">Trang này tạm thời bị khóa để bạn giữ sự tập trung. Hoàn thành hết phiên Pomodoro (hoặc bấm Kết thúc ở chế độ tự do) để mở lại.</p>
+    <div class="timer-box" id="timerBox">
+      <div class="subj" id="subjText">Đang bấm giờ tập trung</div>
+      <div class="countdown" id="countdownText">⏱️</div>
+    </div>
+    <p class="quote" id="quoteText">“Kỷ luật là cầu nối giữa mục tiêu và thành tựu.”</p>
+    <div class="actions">
+      <button type="button" class="btn-primary" id="backBtn">⚡ Quay lại MemoFlash</button>
+      <button type="button" class="btn-ghost hidden" id="goSiteBtn">Tiếp tục vào trang ↗</button>
+    </div>
+  </div>
+  <script src="blocked.js"></script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 290px;
+      padding: 14px;
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      background: #0f121d;
+      color: #f3f5fb;
+    }
+    .head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .head h1 { font-size: 14px; font-weight: 800; }
+    .status {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #171b2d;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 10px;
+      font-size: 12.5px;
+    }
+    .status.on {
+      background: rgba(16, 217, 160, 0.12);
+      border-color: rgba(16, 217, 160, 0.35);
+    }
+    .status b { display: block; font-size: 13px; margin-bottom: 2px; }
+    .status small { color: #a5aec4; }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+    .chip {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #1b2034;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #cbd5e1;
+    }
+    .actions { display: flex; gap: 6px; }
+    button {
+      flex: 1;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary { background: #7c6ff7; color: #fff; }
+    .btn-ghost { background: #1b2034; color: #cbd5e1; border: 1px solid rgba(255, 255, 255, 0.12); }
+  </style>
+</head>
+<body>
+  <div class="head">
+    <span>⚡</span>
+    <h1>MemoFlash Focus Blocker</h1>
+  </div>
+  <div class="status" id="statusBox">
+    <b id="statusTitle">Đang kiểm tra…</b>
+    <small id="statusSub"></small>
+  </div>
+  <div class="chips" id="siteChips"></div>
+  <div class="actions">
+    <button type="button" class="btn-primary" id="openBtn">Mở MemoFlash</button>
+    <button type="button" class="btn-ghost" id="syncBtn">↻ Đồng bộ</button>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

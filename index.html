@@ -1,0 +1,1668 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>MemoFlash – Học thông minh</title>
+  <meta name="description" content="Flashcard với Spaced Repetition, nhập đáp án, trắc nghiệm, quản lý thư mục." />
+  <meta name="theme-color" content="#090b12" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;1,400&family=Merriweather:ital,wght@0,400;0,700;1,300&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="focus.css" />
+  <link rel="stylesheet" href="money.css" />
+  <link rel="stylesheet" href="enhancements.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
+</head>
+<body>
+
+<!-- PERMISSION BANNER -->
+<div class="permission-banner hidden" id="permissionBanner">
+  <span>🔒 Cần xác nhận lại quyền truy cập thư mục lưu dữ liệu để đồng bộ</span>
+  <button class="banner-btn" id="permissionGrantBtn">Xác nhận ngay</button>
+  <button class="banner-close" id="permissionBannerClose">✕</button>
+</div>
+
+<!-- ===================== SIDEBAR ===================== -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="logo">
+      <span class="logo-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      </span>
+      <span class="logo-text">MemoFlash</span>
+    </div>
+    <button class="sidebar-toggle" id="sidebarToggle">&#8249;</button>
+  </div>
+  <button type="button" class="cmd-trigger-btn" id="cmdPaletteTrigger" title="Tìm nhanh mọi thứ & hành động (Ctrl+K)">
+    <span class="cmd-trigger-icon" aria-hidden="true">
+      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    </span>
+    <span class="cmd-trigger-label">Tìm nhanh…</span>
+    <kbd class="cmd-trigger-kbd">Ctrl K</kbd>
+  </button>
+  <nav class="sidebar-nav">
+    <button class="nav-item active" data-view="home" id="nav-home" title="Trang chủ (Alt+1)">
+      <span class="nav-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span><span class="nav-label">Trang chủ</span>
+    </button>
+    <button class="nav-item" data-view="study" id="nav-study" title="Học ngay (Alt+2)">
+      <span class="nav-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span><span class="nav-label">Học ngay</span>
+      <span class="nav-badge" id="studyBadge"></span>
+    </button>
+    <button class="nav-item" data-view="focus" id="nav-focus" title="Góc học tập (Alt+3)">
+      <span class="nav-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/><path d="M10 2h4"/></svg></span><span class="nav-label">Góc học tập</span>
+    </button>
+    <button class="nav-item" data-view="decks" id="nav-decks" title="Thư viện (Alt+4)">
+      <span class="nav-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg></span><span class="nav-label">Thư viện</span>
+    </button>
+    <button class="nav-item" data-view="notes" id="nav-notes" title="Ghi chú (Alt+5)">
+      <span class="nav-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span><span class="nav-label">Ghi chú</span>
+    </button>
+    <button class="nav-item" data-view="money" id="nav-money" title="Chi tiêu (Alt+6)">
+      <span class="nav-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span><span class="nav-label">Chi tiêu</span>
+    </button>
+    <button class="nav-item" data-view="settings" id="nav-settings" title="Cài đặt (Alt+7)">
+      <span class="nav-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span class="nav-label">Cài đặt</span>
+    </button>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="ambient-mini hidden" id="ambientMini" role="button" tabindex="0" title="Âm thanh tập trung đang bật – bấm để mở Góc học tập">
+      <span class="ambient-mini-icon">🎧</span>
+      <span class="ambient-mini-label" id="ambientMiniLabel">Âm thanh</span>
+      <span class="ambient-mini-stop" id="ambientMiniStop" role="button" title="Tắt âm thanh">⏹</span>
+    </div>
+    <!-- Đồng hồ học thu nhỏ: hiện khi đang bấm giờ ở Góc học tập, dùng được ở mọi trang -->
+    <div class="focus-mini hidden" id="focusMini" role="button" tabindex="0" title="Đang bấm giờ – bấm để mở Góc học tập">
+      <span class="focus-mini-icon" id="focusMiniIcon">🍅</span>
+      <span class="focus-mini-time" id="focusMiniTime">25:00</span>
+      <span class="focus-mini-toggle" id="focusMiniToggle" role="button" title="Tạm dừng / tiếp tục">⏸</span>
+    </div>
+    <button type="button" class="cloud-sync-pill hidden" id="cloudSyncPill" title="Đồng bộ Google Drive giữa PC và máy tính bảng">
+      <span class="cloud-sync-dot" id="cloudSyncDot"></span>
+      <span class="cloud-sync-text" id="cloudSyncText">Google Drive</span>
+    </button>
+    <button type="button" class="theme-toggle-btn" id="themeToggleBtn" title="Đổi giao diện Sáng / Tối">
+      <span class="theme-toggle-icon" id="themeToggleIcon">☀️</span>
+      <span class="theme-toggle-label" id="themeToggleLabel">Chế độ sáng</span>
+    </button>
+    <div class="streak-widget">
+      <span class="streak-fire">🔥</span>
+      <div>
+        <div class="streak-count" id="streakCount">0</div>
+        <div class="streak-label">ngày liên tục</div>
+      </div>
+    </div>
+  </div>
+</aside>
+<button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Mở menu">☰</button>
+<div class="sidebar-backdrop hidden" id="sidebarBackdrop"></div>
+
+<!-- ===================== MAIN ===================== -->
+<main class="main-content" id="mainContent">
+
+  <!-- ========== HOME ========== -->
+  <section class="view active" id="view-home">
+    <div class="home-hero">
+      <div class="home-hero-left">
+        <div class="home-date-pill" id="homeDatePill">Hôm nay</div>
+        <h1 class="home-hero-title" id="greetingText">Xin chào!</h1>
+        <p class="home-hero-sub" id="homeHeroSub">Sẵn sàng cho một phiên học hiệu quả?</p>
+        <div class="home-hero-actions">
+          <button class="btn btn-primary" id="quickStudyBtn">⚡ Học ngay</button>
+          <button class="btn btn-ghost" id="homeFocusCtaBtn">⏱️ Vào Góc học tập</button>
+        </div>
+      </div>
+      <div class="home-hero-right">
+        <div class="home-clock-block">
+          <div class="home-live-clock" id="homeLiveClock">--:--</div>
+          <div class="home-clock-caption">Giờ hiện tại</div>
+        </div>
+        <div class="home-hero-ring-wrap" title="Tiến độ mục tiêu giờ học hôm nay">
+          <svg class="home-hero-ring" viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="home-hero-ring-bg" cx="50" cy="50" r="42" />
+            <circle class="home-hero-ring-fg" id="homeHeroRingFg" cx="50" cy="50" r="42" />
+          </svg>
+          <div class="home-hero-ring-center">
+            <b id="homeHeroPct">0%</b>
+            <small id="homeHeroFocusText">0p</small>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card accent-blue" data-home-goto="study" title="Bấm để mở trang Học ngay">
+        <div class="stat-icon-badge"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg></div>
+        <div class="stat-value" id="statDueToday">0</div><div class="stat-label">Cần ôn hôm nay</div>
+      </div>
+      <div class="stat-card accent-purple" data-home-goto="study" title="Bấm để mở trang Học ngay">
+        <div class="stat-icon-badge"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg></div>
+        <div class="stat-value" id="statNewCards">0</div><div class="stat-label">Thẻ mới</div>
+      </div>
+      <div class="stat-card accent-green">
+        <div class="stat-icon-badge"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
+        <div class="stat-value" id="statReviewedToday">0</div><div class="stat-label">Đã ôn hôm nay</div>
+      </div>
+      <div class="stat-card accent-orange" data-home-goto="decks" title="Bấm để mở Thư viện">
+        <div class="stat-icon-badge"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg></div>
+        <div class="stat-value" id="statTotalDecks">0</div><div class="stat-label">Tổng số Deck</div>
+      </div>
+    </div>
+
+    <div class="home-focus-strip" id="homeFocusStrip"></div>
+
+    <!-- Today's review section -->
+    <div id="todayReviewSection" class="today-review-section hidden">
+      <div class="section-header">
+        <h2 class="section-title">📋 Hôm nay cần ôn</h2>
+      </div>
+      <div class="today-review-list" id="todayReviewList"></div>
+    </div>
+
+    <div class="section-header">
+      <h2 class="section-title">Deck của bạn</h2>
+      <button class="btn btn-ghost" id="createDeckBtnHome">+ Tạo Deck</button>
+    </div>
+    <div class="deck-grid" id="homeDeckGrid">
+      <div class="empty-state" id="homeEmptyState">
+        <div class="empty-icon">📭</div>
+        <p>Chưa có deck nào. Tạo deck đầu tiên!</p>
+        <button class="btn btn-primary" id="createFirstDeckBtn">Tạo Deck</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== STUDY ========== -->
+  <section class="view" id="view-study">
+
+    <!-- Step 1: Deck list -->
+    <div id="studySetup">
+      <div class="view-header">
+        <h1 class="view-title">Học ngay</h1>
+        <button class="btn btn-ghost" id="interleavedToggleBtn">🔀 Học xen kẽ</button>
+      </div>
+      <div class="interleaved-bar hidden" id="interleavedBar">
+        <span>Đã chọn <strong id="selectedDeckCount">0</strong> deck</span>
+        <button class="btn btn-primary btn-sm" id="continueToModeBtn" disabled>Tiếp tục →</button>
+      </div>
+      <h2 class="study-section-title">🃏 Flashcard</h2>
+      <div id="studyDeckList"></div>
+      <h2 class="study-section-title" id="studyNotesTitle">📝 Ghi chú cần ôn hôm nay</h2>
+      <div id="studyNoteList"></div>
+    </div>
+
+    <!-- Step 2: Mode selector -->
+    <div id="studyModeSelect" class="hidden">
+      <div class="view-header">
+        <button class="btn btn-ghost" id="backToSetupBtn">← Quay lại</button>
+        <h1 class="view-title">Chọn chế độ học</h1>
+      </div>
+      <p class="view-subtitle" id="modeSelectedInfo"></p>
+      <div class="mode-grid">
+        <button class="mode-btn selected" data-mode="flip">
+          <span class="mode-icon">🃏</span>
+          <span class="mode-name">Lật thẻ</span>
+          <span class="mode-desc">Tự đánh giá mức độ nhớ</span>
+        </button>
+        <button class="mode-btn" data-mode="type">
+          <span class="mode-icon">⌨️</span>
+          <span class="mode-name">Nhập đáp án</span>
+          <span class="mode-desc">Active recall – gõ câu trả lời</span>
+        </button>
+        <button class="mode-btn" data-mode="quiz">
+          <span class="mode-icon">🎯</span>
+          <span class="mode-name">Trắc nghiệm</span>
+          <span class="mode-desc">Chọn 1 trong 4 đáp án</span>
+        </button>
+        <button class="mode-btn" data-mode="mixed">
+          <span class="mode-icon">🔀</span>
+          <span class="mode-name">Hỗn hợp</span>
+          <span class="mode-desc">Kết hợp cả 3 chế độ</span>
+        </button>
+      </div>
+      <div class="study-direction-wrap" id="studyDirectionWrap" style="margin-top:1rem;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:.85rem 1.25rem;">
+        <label style="font-size:.85rem;font-weight:600;color:var(--text);display:block;margin-bottom:.5rem;">Hướng học (Câu hỏi & Đáp án) – áp dụng cho Nhập đáp án & Trắc nghiệm:</label>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+          <button class="btn btn-sm btn-ghost study-direction-btn selected" data-direction="back-to-front">🇻🇳 Nhìn nghĩa ➔ 🇬🇧 Gõ tiếng Anh (Khuyên dùng)</button>
+          <button class="btn btn-sm btn-ghost study-direction-btn" data-direction="front-to-back">🇬🇧 Nhìn tiếng Anh ➔ 🇻🇳 Gõ nghĩa</button>
+        </div>
+      </div>
+      <div class="mode-actions">
+        <button class="btn btn-primary btn-lg" id="startStudyConfirmBtn">⚡ Bắt đầu học</button>
+      </div>
+    </div>
+
+    <!-- Step 3: Study session -->
+    <div id="studySession" class="hidden">
+      <div class="study-header">
+        <button class="btn btn-ghost btn-sm" id="exitStudyBtn">← Thoát</button>
+        <div class="study-progress-wrap">
+          <div class="study-progress-bar"><div class="study-progress-fill" id="studyProgressFill"></div></div>
+          <span class="study-progress-text" id="studyProgressText">0 / 0</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="studyEditCardBtn" title="Sửa thẻ đang học (phím E)">✏️ Sửa</button>
+        <button class="btn btn-ghost btn-sm" id="studyStarCardBtn" title="Đánh dấu thẻ quan trọng (phím S)">☆</button>
+        <button class="btn btn-ghost btn-sm" id="studyZenBtn" title="Chế độ tập trung ẩn thanh bên (phím Z)">🎯 Tập trung</button>
+        <span class="study-mode-badge" id="studyModeBadge"></span>
+      </div>
+      <p class="flip-hint hidden" id="studyRatedNote" style="margin:.25rem 0 .5rem;"></p>
+
+      <!-- Audio bar -->
+      <div class="audio-player-bar" id="audioPlayerBar">
+        <button class="audio-play-btn" id="audioPlayBtn" title="Phát âm tiếng Anh (Phím tắt: P)">
+          🔊 Phát âm <kbd style="font-size:.7rem;margin-left:.25rem;background:rgba(255,255,255,.1);padding:.1rem .35rem;border-radius:3px;">P</kbd>
+        </button>
+        <div class="audio-wave" id="audioWave">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <span class="audio-source-info" id="audioSourceInfo" style="font-size:.75rem;color:var(--text-3);margin-left:auto;"></span>
+        <audio id="studyAudio"></audio>
+      </div>
+
+      <!-- Quick Navigation Bar -->
+      <div class="study-nav-bar" id="studyNavBar">
+        <button class="btn btn-ghost btn-sm study-nav-btn" id="studyPrevCardBtn" title="Về thẻ trước (Phím ←)">
+          ◀ Trước <kbd style="font-size:.7rem;margin-left:.25rem;">←</kbd>
+        </button>
+        <div class="study-jump-box">
+          <span class="study-jump-label">Thẻ:</span>
+          <input type="number" id="studyCardJumpInput" min="1" class="study-jump-input" title="Nhập số thẻ và nhấn Enter để nhảy tới" />
+          <span class="study-jump-sep">/</span>
+          <span id="studyTotalCardsNav" class="study-jump-total">0</span>
+          <button class="btn btn-ghost btn-xs study-jump-go" id="studyJumpGoBtn" title="Chuyển tới thẻ này">Đến ↵</button>
+        </div>
+        <button class="btn btn-ghost btn-sm study-nav-btn" id="studyNextCardBtn" title="Sang thẻ sau (Phím →)">
+          Sau <kbd style="font-size:.7rem;margin-left:.25rem;">→</kbd> ▶
+        </button>
+      </div>
+
+      <!-- FLIP MODE -->
+      <div id="flipModeArea">
+        <div class="card-nav-container">
+          <button class="card-float-nav" id="floatPrevCardBtn" title="Thẻ trước (←)">‹</button>
+          <div class="flashcard-scene">
+            <div class="flashcard" id="flashcard" tabindex="0">
+              <div class="flashcard-face flashcard-front">
+                <div class="card-side-label">Mặt trước</div>
+                <div class="card-content" id="cardFront"></div>
+              </div>
+              <div class="flashcard-face flashcard-back">
+                <div class="card-side-label">Mặt sau</div>
+                <div class="card-content" id="cardBack"></div>
+                <div class="card-example-display hidden" id="cardExampleDisplay"></div>
+              </div>
+            </div>
+          </div>
+          <button class="card-float-nav" id="floatNextCardBtn" title="Thẻ sau (→)">›</button>
+        </div>
+        <p class="flip-hint" id="flipHint">Nhấn vào thẻ hoặc <kbd>Space</kbd> để lật · Phím <kbd>←</kbd> <kbd>→</kbd> chuyển thẻ · Phím <kbd>P</kbd> phát âm</p>
+      </div>
+
+      <!-- TYPE MODE -->
+      <div id="typeModeArea" class="hidden">
+        <div class="type-card-wrap">
+          <div class="type-direction-bar" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem;">
+            <span class="type-direction-label" id="typeDirectionLabel" style="font-size:.8rem;color:var(--text-3);font-weight:600;">🇻🇳 Nhìn nghĩa ➔ 🇬🇧 Gõ tiếng Anh</span>
+            <button class="btn btn-ghost btn-sm" id="typeSwitchDirectionBtn" style="font-size:.75rem;padding:.2rem .6rem;" title="Đổi chiều câu hỏi và đáp án">⇄ Đổi chiều</button>
+          </div>
+          <div class="type-question-card">
+            <div class="card-side-label" id="typeSideLabel">Nghĩa tiếng Việt</div>
+            <div class="card-content" id="typeCardFront"></div>
+          </div>
+          <div class="type-input-wrap" id="typeInputWrap">
+            <input class="type-answer-input" id="typeAnswerInput" placeholder="Nhập đáp án của bạn..." autocomplete="off" spellcheck="false" />
+            <button class="btn btn-primary" id="typeSubmitBtn">Kiểm tra ↵</button>
+          </div>
+          <div class="type-result-wrap hidden" id="typeResultWrap">
+            <div class="type-match-badge" id="typeMatchBadge"></div>
+            <div class="type-comparison">
+              <div class="type-row"><span class="type-row-label">Bạn nhập:</span><span class="type-row-value" id="typeYourAnswer"></span></div>
+              <div class="type-row"><span class="type-row-label">Đáp án đúng:</span><span class="type-row-value type-correct" id="typeCorrectAnswer"></span></div>
+            </div>
+            <div class="card-example-display hidden" id="typeExampleDisplay"></div>
+            <div class="type-rate-buttons">
+              <button class="rating-btn rating-again" data-rating="1">❌ Sai – Học lại</button>
+              <button class="rating-btn rating-good" data-rating="3">✅ Đúng rồi</button>
+            </div>
+            <p class="flip-hint">Phím <kbd>Enter</kbd> = theo gợi ý · <kbd>1</kbd> Sai · <kbd>3</kbd> Đúng</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- QUIZ MODE -->
+      <div id="quizModeArea" class="hidden">
+        <div class="quiz-card-wrap">
+          <div class="quiz-question-card">
+            <div class="card-side-label">Câu hỏi</div>
+            <div class="card-content" id="quizCardFront"></div>
+          </div>
+          <div class="quiz-options-grid" id="quizOptions">
+            <button class="quiz-opt" data-idx="0"></button>
+            <button class="quiz-opt" data-idx="1"></button>
+            <button class="quiz-opt" data-idx="2"></button>
+            <button class="quiz-opt" data-idx="3"></button>
+          </div>
+          <p class="flip-hint">Phím <kbd>1</kbd>–<kbd>4</kbd> chọn đáp án</p>
+          <div class="quiz-result hidden" id="quizResult">
+            <div class="quiz-result-row">
+              <span class="quiz-result-icon" id="quizResultIcon"></span>
+              <span class="quiz-result-text" id="quizResultText"></span>
+            </div>
+            <div class="card-example-display hidden" id="quizExampleDisplay"></div>
+            <button class="btn btn-primary" id="quizNextBtn">Tiếp theo → <kbd style="font-size:.7rem;margin-left:.25rem;">Enter</kbd></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rating panel (flip mode) -->
+      <div class="rating-panel hidden" id="ratingPanel">
+        <p class="rating-label">Bạn nhớ tốt cỡ nào? <kbd>1</kbd>–<kbd>4</kbd></p>
+        <div class="rating-buttons">
+          <button class="rating-btn rating-again" data-rating="1">
+            <span class="rating-emoji">😵</span><span class="rating-text">Quên</span><span class="rating-next" id="ratingAgainNext">1 ngày</span>
+          </button>
+          <button class="rating-btn rating-hard" data-rating="2">
+            <span class="rating-emoji">😓</span><span class="rating-text">Khó</span><span class="rating-next" id="ratingHardNext"></span>
+          </button>
+          <button class="rating-btn rating-good" data-rating="3">
+            <span class="rating-emoji">🙂</span><span class="rating-text">Tốt</span><span class="rating-next" id="ratingGoodNext"></span>
+          </button>
+          <button class="rating-btn rating-easy" data-rating="4">
+            <span class="rating-emoji">😄</span><span class="rating-text">Dễ</span><span class="rating-next" id="ratingEasyNext"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Session complete -->
+      <div class="session-complete hidden" id="sessionComplete">
+        <div class="complete-icon">🎉</div>
+        <h2>Hoàn thành buổi học!</h2>
+        <div class="complete-stats">
+          <div class="complete-stat accent-danger"><span id="completeAgain">0</span><small>Quên / Sai</small></div>
+          <div class="complete-stat accent-orange"><span id="completeHard">0</span><small>Khó</small></div>
+          <div class="complete-stat accent-blue"><span id="completeGood">0</span><small>Tốt / Đúng</small></div>
+          <div class="complete-stat accent-green"><span id="completeEasy">0</span><small>Dễ</small></div>
+        </div>
+        <div class="complete-actions">
+          <button class="btn btn-primary" id="studyAgainBtn">🔄 Học lại thẻ sai</button>
+          <button class="btn btn-ghost hidden" id="completeNotesBtn">📝 Ôn ghi chú</button>
+          <button class="btn btn-ghost" id="backToDecksBtn">Về thư viện</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== DECKS / LIBRARY ========== -->
+  <section class="view" id="view-decks">
+    <div class="view-header">
+      <h1 class="view-title">Thư viện</h1>
+      <div class="header-actions">
+        <button class="btn btn-ghost" id="createFolderBtn">📁 Thư mục mới</button>
+        <button class="btn btn-primary" id="createDeckBtn">+ Tạo Deck</button>
+      </div>
+    </div>
+    <div class="library-layout">
+      <!-- Folder tree -->
+      <div class="folder-tree-panel" id="folderTreePanel">
+        <div class="folder-tree" id="folderTree"></div>
+      </div>
+      <!-- Deck content -->
+      <div class="deck-content-area">
+        <div class="deck-toolbar">
+          <div class="deck-breadcrumb" id="deckBreadcrumb"></div>
+          <div class="deck-toolbar-controls">
+            <input type="search" class="form-input deck-search-input" id="deckSearchInput" placeholder="🔍 Tìm deck..." />
+            <select class="form-input deck-sort-select" id="deckSortSelect" title="Sắp xếp deck">
+              <option value="default">Mặc định</option>
+              <option value="due">Cần ôn nhiều nhất</option>
+              <option value="name">Tên A → Z</option>
+              <option value="progress">Ít thuộc nhất</option>
+            </select>
+          </div>
+        </div>
+        <div class="deck-grid" id="deckGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== NOTES ========== -->
+  <section class="view" id="view-notes">
+    <div class="view-header note-main-header">
+      <div>
+        <h1 class="view-title">Ghi chú &amp; Sổ tay</h1>
+        <p class="view-subtitle">Ghi chép thông minh, tùy chọn giấy đẹp &amp; tự động ôn theo Spaced Repetition</p>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-ghost" id="toggleNoteSidebarBtn" title="Ẩn/Hiện danh sách ghi chú (mở rộng vùng viết)">
+          <span id="toggleNoteSidebarIcon">◀</span> <span id="toggleNoteSidebarText">Thu gọn DS</span>
+        </button>
+        <button class="btn btn-ghost" id="toggleNoteFullscreenBtn" title="Chế độ toàn màn hình Focus (phóng to cực đã mắt)">
+          <span id="fullscreenBtnIcon">⛶</span> <span id="fullscreenBtnText">Toàn màn hình</span>
+        </button>
+        <button class="btn btn-primary" id="createNoteBtn">+ Tạo ghi chú</button>
+      </div>
+    </div>
+    <div class="notes-layout" id="notesLayout">
+      <!-- Notes sidebar list -->
+      <div class="notes-sidebar" id="notesSidebar">
+        <div class="notes-sidebar-header">
+          <div class="notes-search">
+            <input type="text" class="form-input" id="notesSearchInput" placeholder="🔍 Tìm kiếm ghi chú..." />
+          </div>
+          <div class="notes-folder-select">
+            <select class="form-input" id="notesFolderFilter">
+              <option value="__all__">📁 Tất cả</option>
+              <option value="__none__">📄 Chưa phân loại</option>
+            </select>
+          </div>
+        </div>
+        <div class="notes-list" id="notesList"></div>
+      </div>
+      <!-- Note editor area -->
+      <div class="note-editor-area" id="noteEditorArea">
+        <div class="note-empty-state" id="noteEmptyState">
+          <div class="empty-icon">📝</div>
+          <p>Chọn hoặc tạo ghi chú mới để bắt đầu</p>
+          <button class="btn btn-primary btn-sm" id="emptyCreateNoteBtn" style="margin-top: .5rem;">+ Tạo ghi chú đầu tiên</button>
+        </div>
+        <div class="note-editor hidden" id="noteEditor">
+          <!-- Editor Header -->
+          <div class="note-editor-header">
+            <div class="note-title-row">
+              <input type="text" class="note-title-input" id="noteTitleInput" placeholder="Tiêu đề ghi chú..." />
+              <div class="note-header-quick-actions">
+                <button class="btn btn-ghost btn-sm" id="toggleNoteToolbarsBtn" type="button">▴ Thu gọn</button>
+                <button class="btn btn-ghost btn-sm" id="pinNoteBtn" title="Ghim ghi chú lên đầu danh sách">📌 Ghim</button>
+                <button class="btn btn-ghost btn-sm" id="noteTtsBtn" title="Đọc to nội dung ghi chú (Text-to-Speech)">🔊 Đọc</button>
+                <button class="btn btn-ghost btn-sm" id="notePrintBtn" title="In hoặc xuất file PDF đẹp">🖨️ In / PDF</button>
+                <button class="btn btn-ghost btn-sm" id="resetNoteSrBtn" title="Đặt lại bộ đếm ngày học của bài này về Ngày 1 (bài mới)">↺ Đặt lại ôn</button>
+                <button class="btn btn-primary btn-sm" id="reviewThisNoteBtn" title="Ôn tập ghi chú này theo Spaced Repetition">📖 Ôn tập</button>
+                <button class="btn btn-danger btn-sm" id="deleteNoteBtn" title="Xóa ghi chú">🗑️ Xóa</button>
+              </div>
+            </div>
+            <div class="note-meta">
+              <select class="form-input note-folder-select" id="noteFolderSelect">
+                <option value="">📁 Chưa phân loại</option>
+              </select>
+              <label style="display:inline-flex;align-items:center;gap:.35rem;font-size:.8rem;color:var(--text-2);cursor:pointer;user-select:none;" title="Bỏ tích nếu đây chỉ là ghi chú nháp – sẽ không xuất hiện trong danh sách ôn tập">
+                <input type="checkbox" id="noteReviewToggle" checked style="width:15px;height:15px;accent-color:var(--primary);cursor:pointer;" />
+                Ôn tập
+              </label>
+              <div style="display:inline-flex;align-items:center;gap:.35rem;">
+                <span class="note-sr-pill" id="noteSrPill">Chưa ôn</span>
+                <button class="note-sr-reset-btn" id="resetNoteSrMetaBtn" title="Đặt lại bộ đếm ngày học về Ngày 1" type="button">↺</button>
+              </div>
+              <span class="note-save-status" id="noteSaveStatus">✅ Đã lưu</span>
+            </div>
+          </div>
+
+          <!-- Note Toolbar -->
+          <div class="note-toolbar" id="noteToolbar">
+            <!-- Row 1: Primary Quick Actions -->
+            <div class="toolbar-primary-row">
+              <!-- Kiểu đoạn: chữ thường / tiêu đề / trích dẫn -->
+              <div class="toolbar-group toolbar-dropdown-wrap toolbar-menu-wrap">
+                <button class="toolbar-btn toolbar-menu-trigger" data-menu="blockStyleMenu" title="Kiểu đoạn: chữ thường, tiêu đề, trích dẫn">Tiêu đề <span class="menu-caret">▾</span></button>
+                <div class="toolbar-popover toolbar-menu hidden" id="blockStyleMenu">
+                  <button class="toolbar-menu-item" data-cmd="p">Văn bản thường <small>Ctrl+Alt+0</small></button>
+                  <button class="toolbar-menu-item menu-h1" data-cmd="h1">Tiêu đề 1 <small>Ctrl+Alt+1 · gõ "# "</small></button>
+                  <button class="toolbar-menu-item menu-h2" data-cmd="h2">Tiêu đề 2 <small>Ctrl+Alt+2 · gõ "## "</small></button>
+                  <button class="toolbar-menu-item menu-h3" data-cmd="h3">Tiêu đề 3 <small>Ctrl+Alt+3 · gõ "### "</small></button>
+                  <button class="toolbar-menu-item" data-cmd="blockquote">“ Trích dẫn <small>gõ "&gt; " đầu dòng</small></button>
+                </div>
+              </div>
+              <span class="toolbar-sep"></span>
+
+              <!-- Basic Text Formatting -->
+              <div class="toolbar-group">
+                <button class="toolbar-btn" data-cmd="bold" title="In đậm (Ctrl+B)"><b>B</b></button>
+                <button class="toolbar-btn" data-cmd="italic" title="In nghiêng (Ctrl+I)"><i>I</i></button>
+                <button class="toolbar-btn" data-cmd="underline" title="Gạch chân (Ctrl+U)"><u>U</u></button>
+                <button class="toolbar-btn" data-cmd="strikeThrough" title="Gạch ngang chữ (Ctrl+Shift+X)"><s>S</s></button>
+              </div>
+              <span class="toolbar-sep"></span>
+
+              <!-- Multi-color Highlighter with Palette Popover -->
+              <div class="toolbar-group toolbar-dropdown-wrap" id="hlDropdownContainer">
+                <button class="toolbar-btn toolbar-btn-highlight" id="highlightTriggerBtn" title="Bôi màu dạ quang bằng màu hiện tại (Ctrl+Shift+H)">
+                  <span class="hl-icon">🖍️</span>
+                  <span class="hl-color-dot" id="hlCurrentDot" style="background:#fff59d;"></span>
+                </button>
+                <button class="toolbar-dropdown-arrow" id="highlightDropdownArrow" title="Chọn màu highlight khác">▾</button>
+                <!-- Highlight Palette Popover -->
+                <div class="toolbar-popover highlight-popover hidden" id="highlightPalettePopover">
+                  <div class="popover-title">Màu dạ quang (Highlight):</div>
+                  <div class="highlight-colors-grid">
+                    <button class="hl-color-btn active" data-hl="rgba(255, 235, 59, 0.45)" style="background:#fff59d;" title="Vàng nắng"></button>
+                    <button class="hl-color-btn" data-hl="rgba(76, 175, 80, 0.35)" style="background:#a7f3d0;" title="Xanh bơ mát"></button>
+                    <button class="hl-color-btn" data-hl="rgba(33, 150, 243, 0.35)" style="background:#bae6fd;" title="Xanh biển dịu"></button>
+                    <button class="hl-color-btn" data-hl="rgba(168, 85, 247, 0.35)" style="background:#e9d5ff;" title="Tím lavender"></button>
+                    <button class="hl-color-btn" data-hl="rgba(244, 63, 94, 0.35)" style="background:#fecdd3;" title="Hồng đào"></button>
+                    <button class="hl-color-btn" data-hl="rgba(249, 115, 22, 0.4)" style="background:#fed7aa;" title="Cam neon"></button>
+                  </div>
+                  <button class="hl-clear-btn" id="clearHighlightBtn">✖ Xóa màu highlight</button>
+                </div>
+              </div>
+
+              <!-- Text Color -->
+              <div class="toolbar-group toolbar-dropdown-wrap" id="textColorContainer">
+                <button class="toolbar-btn" id="textColorTriggerBtn" title="Đổi màu chữ">
+                  <span style="border-bottom: 3px solid #6c63ff; font-weight:700; padding: 0 2px;">A</span>
+                </button>
+                <div class="toolbar-popover textcolor-popover hidden" id="textColorPopover">
+                  <div class="popover-title">Màu chữ:</div>
+                  <div class="highlight-colors-grid">
+                    <button class="text-color-btn" data-color="inherit" style="background:#888;" title="Mặc định"></button>
+                    <button class="text-color-btn" data-color="#e53935" style="background:#e53935;" title="Đỏ"></button>
+                    <button class="text-color-btn" data-color="#3b82f6" style="background:#3b82f6;" title="Xanh dương"></button>
+                    <button class="text-color-btn" data-color="#10b981" style="background:#10b981;" title="Xanh lá"></button>
+                    <button class="text-color-btn" data-color="#8b5cf6" style="background:#8b5cf6;" title="Tím"></button>
+                    <button class="text-color-btn" data-color="#f59e0b" style="background:#f59e0b;" title="Cam"></button>
+                  </div>
+                </div>
+              </div>
+              <span class="toolbar-sep"></span>
+
+              <!-- Lists -->
+              <div class="toolbar-group">
+                <button class="toolbar-btn" data-cmd="insertUnorderedList" title="Danh sách chấm (Ctrl+Shift+8, hoặc gõ &quot;- &quot; đầu dòng)">• ≡</button>
+                <button class="toolbar-btn" data-cmd="insertOrderedList" title="Danh sách số (Ctrl+Shift+7, hoặc gõ &quot;1. &quot; đầu dòng)">1. ≡</button>
+                <button class="toolbar-btn" id="insertChecklistBtn" title="Checklist việc cần làm (Ctrl+Shift+9, hoặc gõ &quot;[] &quot; đầu dòng)">☑</button>
+              </div>
+              <span class="toolbar-sep"></span>
+
+              <!-- Chèn: bảng, ảnh, công thức, code, đường kẻ -->
+              <div class="toolbar-group toolbar-dropdown-wrap toolbar-menu-wrap">
+                <button class="toolbar-btn toolbar-menu-trigger" data-menu="insertMenu" title="Chèn bảng, ảnh, công thức, khối code...">＋ Chèn <span class="menu-caret">▾</span></button>
+                <div class="toolbar-popover toolbar-menu hidden" id="insertMenu">
+                  <button class="toolbar-menu-item" id="insertTableBtn">▦ Bảng <small>Ctrl+Alt+T · Tab ở ô cuối để thêm hàng</small></button>
+                  <button class="toolbar-menu-item" data-cmd="insertImage">🖼️ Ảnh từ máy tính <small>hoặc dán ảnh bằng Ctrl+V</small></button>
+                  <button class="toolbar-menu-item" id="insertMathBtn">∑ Công thức toán <small>Ctrl+Shift+E · nhấp đúp để sửa</small></button>
+                  <button class="toolbar-menu-item" id="insertCodeBlockBtn">&lt;/&gt; Khối code <small>gõ ``` rồi Enter</small></button>
+                  <button class="toolbar-menu-item" data-cmd="insertHorizontalRule">― Đường kẻ ngang <small>gõ --- rồi Enter</small></button>
+                </div>
+              </div>
+
+              <!-- Mẫu ghi chú có sẵn -->
+              <div class="toolbar-group toolbar-dropdown-wrap toolbar-menu-wrap">
+                <button class="toolbar-btn toolbar-menu-trigger" data-menu="templateMenu" title="Chèn mẫu có sẵn: bảng theo dõi theo ngày, kế hoạch tuần, đọc paper...">📋 Mẫu <span class="menu-caret">▾</span></button>
+                <div class="toolbar-popover toolbar-menu hidden" id="templateMenu">
+                  <button class="toolbar-menu-item" data-template="tracker">✅ Bảng theo dõi theo ngày <small>tích mỗi ngày, tự đếm số ngày đã xong</small></button>
+                  <button class="toolbar-menu-item" data-template="week">🗓️ Kế hoạch tuần <small>mục tiêu tuần + việc từng ngày</small></button>
+                  <button class="toolbar-menu-item" data-template="paper">📄 Đọc paper / tài liệu <small>ý tưởng, phương pháp, kết quả, hạn chế</small></button>
+                  <button class="toolbar-menu-item" data-template="cornell">📚 Ghi chép Cornell <small>câu hỏi – ghi chép – tóm tắt, hợp để ôn</small></button>
+                  <button class="toolbar-menu-item" data-template="compare">⚖️ Bảng so sánh <small>so sánh 2 phương pháp / lựa chọn</small></button>
+                </div>
+              </div>
+              <span class="toolbar-sep"></span>
+
+              <!-- Toggle Customize Drawer Button -->
+              <button class="toolbar-btn btn-toggle-customize" id="toggleNoteFormatBarBtn" title="Ẩn/Hiện tùy chỉnh Font chữ, Kiểu giấy và Khổ trang">
+                <span>🎨 Giấy &amp; Font</span>
+                <span id="toggleFormatIcon" style="font-size:0.75rem;margin-left:3px;">▾</span>
+              </button>
+            </div>
+
+            <!-- Row 2: Collapsible Customization Drawer -->
+            <div class="toolbar-secondary-row hidden" id="noteSecondaryToolbar">
+              <!-- Paper Theme Selector (Clean 4 options, removed lined/grid per user request) -->
+              <div class="toolbar-group">
+                <span class="toolbar-label">Giấy:</span>
+                <select class="toolbar-select" id="notePaperThemeSelect" title="Chọn màu sắc trang giấy">
+                  <option value="modern">📄 Trắng</option>
+                  <option value="sepia">📜 Ngà ấm</option>
+                  <option value="mint">🌿 Xanh dịu mắt</option>
+                  <option value="dark">🌙 Bảng đen</option>
+                </select>
+              </div>
+              <span class="toolbar-sep"></span>
+
+              <!-- Page mode: chia trang như Word / cuộn liền -->
+              <div class="toolbar-group">
+                <span class="toolbar-label">Hiển thị:</span>
+                <select class="toolbar-select" id="notePageModeSelect" title="Chia thành từng trang A4 như Word, hoặc 1 trang cuộn liền">
+                  <option value="paged">📄 Chia trang A4</option>
+                  <option value="scroll">📜 Cuộn liền</option>
+                </select>
+              </div>
+              <span class="toolbar-sep"></span>
+
+              <!-- Page Width Selector -->
+              <div class="toolbar-group">
+                <span class="toolbar-label">Khổ:</span>
+                <select class="toolbar-select" id="notePageWidthSelect" title="Khổ rộng trang giấy">
+                  <option value="standard">📄 Vừa (820px)</option>
+                  <option value="wide">📖 Rộng (1120px)</option>
+                  <option value="full">🖥️ Tràn màn hình</option>
+                </select>
+              </div>
+              <span class="toolbar-sep"></span>
+
+              <!-- Font Family & Size -->
+              <div class="toolbar-group">
+                <span class="toolbar-label">Font:</span>
+                <select class="toolbar-select" id="noteFontFamilySelect" title="Chọn font chữ">
+                  <option value="inter">🔤 Inter</option>
+                  <option value="merriweather">📖 Merriweather</option>
+                  <option value="lora">📰 Lora</option>
+                  <option value="caveat">✍️ Viết tay</option>
+                  <option value="fira">💻 Fira Code</option>
+                </select>
+                <select class="toolbar-select" id="noteFontSizeSelect" title="Cỡ chữ">
+                  <option value="14">14px</option>
+                  <option value="16" selected>16px</option>
+                  <option value="18">18px</option>
+                  <option value="20">20px</option>
+                  <option value="22">22px</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Note Paper Container & Content -->
+          <div class="note-paper-wrapper" id="notePaperWrapper">
+            <div class="note-paper-sheet paper-modern width-standard font-inter size-16" id="notePaperSheet">
+              <div class="note-content" contenteditable="true" id="noteContent" placeholder="Bắt đầu ghi chép nội dung... (Dán ảnh bằng Ctrl+V hoặc kéo thả ảnh)"></div>
+            </div>
+
+            <!-- Visual Drop Indicator Line when Dragging Images -->
+            <div class="image-drop-indicator hidden" id="imageDropIndicator"></div>
+
+            <!-- Floating Image Resize Box Overlay with Corner Handles -->
+            <div class="image-resize-overlay hidden" id="imageResizeOverlay">
+              <div class="resize-handle handle-nw" data-handle="nw" title="Kéo để chỉnh cỡ ảnh"></div>
+              <div class="resize-handle handle-ne" data-handle="ne" title="Kéo để chỉnh cỡ ảnh"></div>
+              <div class="resize-handle handle-se" data-handle="se" title="Kéo để chỉnh cỡ ảnh (bấm giữ và kéo)"></div>
+              <div class="resize-handle handle-sw" data-handle="sw" title="Kéo để chỉnh cỡ ảnh"></div>
+              <div class="resize-handle handle-e" data-handle="e" title="Kéo bề ngang"></div>
+              <div class="resize-handle handle-w" data-handle="w" title="Kéo bề ngang"></div>
+              <div class="resize-badge" id="imageResizeBadge">48%</div>
+            </div>
+
+            <!-- Floating Image Controls Popup (when clicking an image in note) -->
+            <div class="note-image-floating-bar hidden" id="noteImageBar">
+              <span class="image-bar-label">🖼️ Ảnh:</span>
+              
+              <!-- Vị trí & Căn lề -->
+              <div class="image-bar-group">
+                <button class="image-bar-btn active" id="imgAlignInline" title="Cùng dòng (chạy theo chữ / nhiều ảnh song song)">↔ Dòng</button>
+                <button class="image-bar-btn" id="imgAlignCenter" title="Giữa dòng (chiếm 1 dòng độc lập)">⏹ Giữa</button>
+                <button class="image-bar-btn" id="imgAlignLeft" title="Căn lề trái (chữ bao quanh)">⬅ Trái</button>
+                <button class="image-bar-btn" id="imgAlignRight" title="Căn lề phải (chữ bao quanh)">Phải ➡</button>
+              </div>
+              <span class="toolbar-sep"></span>
+
+              <!-- Di chuyển vị trí -->
+              <div class="image-bar-group">
+                <button class="image-bar-btn" id="imgMoveUpBtn" title="Di chuyển ảnh lên trước đoạn văn trên">⬆️ Lên</button>
+                <button class="image-bar-btn" id="imgMoveDownBtn" title="Di chuyển ảnh xuống sau đoạn văn dưới">⬇️ Xuống</button>
+                <button class="image-bar-btn" id="imgCutBtn" title="Cắt ảnh để dán vào bất cứ vị trí con trỏ nào (Ctrl+X)">✂️ Cắt</button>
+              </div>
+              <span class="toolbar-sep"></span>
+
+              <!-- Cỡ ảnh: Presets + Slider + Nhập % -->
+              <div class="image-bar-group">
+                <button class="image-bar-btn" data-img-size="30" title="Cỡ nhỏ (30%)">30%</button>
+                <button class="image-bar-btn active" data-img-size="48" title="Cỡ vừa (50%)">50%</button>
+                <button class="image-bar-btn" data-img-size="75" title="Cỡ lớn (75%)">75%</button>
+                <button class="image-bar-btn" data-img-size="100" title="Tràn dòng (100%)">100%</button>
+              </div>
+              <span class="toolbar-sep"></span>
+
+              <div class="image-bar-slider-wrap" title="Kéo thanh trượt hoặc nhập % để đổi kích thước ảnh tùy ý">
+                <button class="image-zoom-step-btn" id="imgSizeMinusBtn" title="Thu nhỏ 5%">−</button>
+                <input type="range" min="15" max="100" value="48" class="image-bar-slider" id="imgSizeSlider" />
+                <button class="image-zoom-step-btn" id="imgSizePlusBtn" title="Phóng to 5%">+</button>
+                <div class="img-percent-input-wrap" title="Nhập số % kích thước ảnh tùy ý">
+                  <input type="number" min="10" max="100" value="48" class="img-percent-input" id="imgSizeNumberInput" />
+                  <span style="font-size:0.7rem;color:#94a3b8;font-weight:600;">%</span>
+                </div>
+              </div>
+              <span class="toolbar-sep"></span>
+
+              <button class="image-bar-btn btn-danger-soft" id="imgDeleteBtn" title="Xóa ảnh này">🗑️ Xóa</button>
+            </div>
+          </div>
+
+          <!-- Ôn ghi chú ngay trên trang lớn: đọc xong thì chấm mức độ nhớ -->
+          <div class="note-review-bar hidden" id="noteReviewBar">
+            <span class="note-review-bar-label">📖 Đang ôn – nhớ bài này cỡ nào?</span>
+            <div class="note-review-bar-btns">
+              <button class="rating-btn rating-again" data-note-rating="1"><span class="rating-emoji">😵</span><span class="rating-text">Quên</span><span class="rating-next" id="noteRatingAgainNext">1 ngày</span></button>
+              <button class="rating-btn rating-hard" data-note-rating="2"><span class="rating-emoji">😓</span><span class="rating-text">Mờ mờ</span><span class="rating-next" id="noteRatingHardNext">1 ngày</span></button>
+              <button class="rating-btn rating-good" data-note-rating="3"><span class="rating-emoji">🙂</span><span class="rating-text">Nhớ</span><span class="rating-next" id="noteRatingGoodNext">6 ngày</span></button>
+              <button class="rating-btn rating-easy" data-note-rating="4"><span class="rating-emoji">😄</span><span class="rating-text">Thuộc</span><span class="rating-next" id="noteRatingEasyNext">8 ngày</span></button>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="noteReviewExitBtn" title="Thoát ôn tập, không chấm điểm">✕</button>
+          </div>
+
+          <!-- Note Footer Status Bar with Word-like Page Zoom -->
+          <div class="note-footer-bar">
+            <div class="note-stats-text" id="noteWordCount">0 từ · 0 ký tự</div>
+            <div class="note-footer-actions">
+              <button class="note-footer-btn" id="noteCopyContentBtn" title="Sao chép toàn bộ văn bản">📋 Sao chép text</button>
+              <button class="note-footer-btn" id="noteClearFormattingBtn" title="Xóa định dạng đoạn chọn (Ctrl+\)">🧹 Xóa định dạng</button>
+              <button class="note-footer-btn" id="noteShortcutsBtn" title="Xem tất cả phím tắt (Ctrl+/)">⌨️ Phím tắt</button>
+            </div>
+
+            <!-- Word-like Page Zoom Bar -->
+            <div class="note-zoom-bar" id="noteZoomBar" title="Thu phóng trang giấy (Ctrl + cuộn chuột như Word)">
+              <span class="zoom-label">🔍 Cỡ giấy:</span>
+              <button class="zoom-btn" id="noteZoomOutBtn" title="Thu nhỏ trang (Ctrl + cuộn chuột xuống)">−</button>
+              <input type="range" min="50" max="200" step="5" value="100" class="zoom-slider" id="noteZoomSlider" title="Kéo thanh trượt để phóng to/thu nhỏ trang giấy như Word" />
+              <button class="zoom-btn" id="noteZoomInBtn" title="Phóng to trang (Ctrl + cuộn chuột lên)">+</button>
+              <div class="zoom-input-wrap">
+                <input type="number" min="30" max="250" value="100" class="zoom-input" id="noteZoomInput" title="Nhập cỡ trang giấy theo % tùy ý (ấn Enter)" />
+                <span class="zoom-unit">%</span>
+              </div>
+              <button class="zoom-reset-btn" id="noteZoomResetBtn" title="Đặt lại cỡ trang 100% chuẩn">100%</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== GÓC HỌC TẬP: bấm giờ, kế hoạch, nguyên tắc, giờ học theo môn (focus.js / focus.css) ========== -->
+  <section class="view" id="view-focus">
+    <div class="view-header">
+      <div>
+        <h1 class="view-title">Góc học tập</h1>
+        <p class="view-subtitle">Bấm giờ tập trung, lập kế hoạch và theo dõi giờ học mỗi ngày</p>
+      </div>
+      <div class="focus-quicklinks">
+        <button class="btn btn-ghost btn-sm" data-goto="study">🧠 Học ngay <span class="focus-due" id="focusDueCount"></span></button>
+        <button class="btn btn-ghost btn-sm" data-goto="notes">📝 Ghi chú</button>
+      </div>
+    </div>
+
+    <div class="focus-grid">
+      <div class="focus-stack">
+      <!-- Bấm giờ -->
+      <div class="focus-card focus-timer-card">
+        <div class="focus-timer-top">
+          <div class="focus-modes">
+            <button class="focus-mode active" data-mode="pomodoro" title="Học 25 phút, nghỉ 5 phút (tùy chỉnh được)">🍅 Pomodoro</button>
+            <button class="focus-mode" data-mode="stopwatch" title="Đếm giờ học tới khi bấm Kết thúc">⏱️ Tự do</button>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm focus-fs-btn" id="focusFsBtn" title="Chế độ tập trung toàn màn hình (phím F)">⛶ Toàn màn hình</button>
+        </div>
+        <div class="focus-presets" id="focusPresets" title="Chọn nhanh thời lượng Pomodoro">
+          <button type="button" data-preset="25,5">25 / 5</button>
+          <button type="button" data-preset="45,10">45 / 10</button>
+          <button type="button" data-preset="50,10">50 / 10</button>
+          <button type="button" data-preset="15,3">15 / 3</button>
+        </div>
+        <input class="form-input focus-label" id="focusLabel" list="focusLabelList" maxlength="40" placeholder="Đang học gì? (vd. IELTS Reading, Toán...)" />
+        <datalist id="focusLabelList"></datalist>
+        <div class="focus-subj-chips" id="focusSubjChips"></div>
+        <div class="focus-ring-wrap">
+          <svg class="focus-ring" viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="focus-ring-bg" cx="100" cy="100" r="90" />
+            <circle class="focus-ring-fg" id="focusRingFg" cx="100" cy="100" r="90" />
+          </svg>
+          <div class="focus-ring-text">
+            <div class="focus-phase" id="focusPhase">Tập trung</div>
+            <div class="focus-time" id="focusTime">25:00</div>
+            <div class="focus-cycle" id="focusCycle"></div>
+          </div>
+        </div>
+        <div class="focus-controls">
+          <button class="btn btn-primary" id="focusStartBtn" title="Phím Space">▶ Bắt đầu</button>
+          <button class="btn btn-ghost" id="focusStopBtn" title="Kết thúc và lưu thời gian đã học">⏹ Kết thúc</button>
+          <button class="btn btn-ghost" id="focusSkipBtn" title="Sang phiên tiếp theo">⏭ Bỏ qua</button>
+        </div>
+        <div class="focus-today-line" id="focusTodayLine"></div>
+        <div class="focus-rule-line hidden" id="focusRuleLine" title="Nguyên tắc của bạn – mỗi ngày nhắc một câu"></div>
+        <details class="focus-settings">
+          <summary>⚙️ Tùy chỉnh</summary>
+          <div class="focus-settings-grid">
+            <label>Tập trung (phút)<input type="number" min="1" max="180" data-fs="focusMin" /></label>
+            <label>Nghỉ ngắn (phút)<input type="number" min="1" max="60" data-fs="shortMin" /></label>
+            <label>Nghỉ dài (phút)<input type="number" min="1" max="90" data-fs="longMin" /></label>
+            <label>Nghỉ dài sau mỗi (phiên)<input type="number" min="2" max="10" data-fs="longEvery" /></label>
+            <label>Mục tiêu mỗi ngày (phút)<input type="number" min="10" max="960" step="10" data-fs="goalMin" /></label>
+            <label class="focus-check"><input type="checkbox" data-fs="autoBreak" /> Hết giờ học tự sang giờ nghỉ</label>
+            <label class="focus-check"><input type="checkbox" data-fs="autoFocus" /> Nghỉ xong tự học tiếp</label>
+            <label class="focus-check"><input type="checkbox" data-fs="sound" /> Âm báo khi hết giờ</label>
+            <label class="focus-check"><input type="checkbox" data-fs="notify" /> Thông báo của Windows</label>
+          </div>
+        </details>
+        <div class="focus-quote">
+          <div class="focus-quote-text" id="focusQuoteText"></div>
+          <div class="focus-quote-meta">
+            <span id="focusQuoteAuthor"></span>
+            <select id="focusQuoteLang" title="Ngôn ngữ câu nói">
+              <option value="mix">Việt + Anh</option><option value="vi">Tiếng Việt</option><option value="en">English</option>
+            </select>
+            <button class="focus-icon-btn" id="focusQuoteNext" title="Câu khác">↻</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Âm thanh tập trung (enhancements.js) -->
+      <div class="focus-card ambient-card" id="ambientSoundCard">
+        <div class="focus-card-head">
+          <h2>🎧 Âm thanh tập trung</h2>
+          <button type="button" class="btn btn-ghost btn-xs hidden" id="ambientStopAllBtn">⏹ Tắt hết</button>
+        </div>
+        <div class="ambient-grid" id="ambientGrid">
+          <button type="button" class="ambient-tile" data-sound="rain"><span>🌧️</span><b>Mưa rơi</b></button>
+          <button type="button" class="ambient-tile" data-sound="brown"><span>🌊</span><b>Ồn nâu</b></button>
+          <button type="button" class="ambient-tile" data-sound="wind"><span>🍃</span><b>Gió rừng</b></button>
+          <button type="button" class="ambient-tile" data-sound="alpha"><span>🧠</span><b>Sóng Alpha</b></button>
+        </div>
+        <div class="ambient-vol-row">
+          <span class="ambient-vol-ico">🔊</span>
+          <input type="range" id="ambientVolSlider" min="5" max="100" value="45" title="Âm lượng âm thanh nền" />
+          <span class="ambient-vol-val" id="ambientVolVal">45%</span>
+        </div>
+      </div>
+
+      <!-- Chặn trang web gây xao nhãng (focus.js + memoflash-blocker) -->
+      <div class="focus-card blocker-card" id="blockerCard">
+        <div class="focus-card-head">
+          <h2>🛡️ Chặn web gây xao nhãng</h2>
+          <span class="blocker-status" id="blockerStatusBadge">⚪ Chưa cài tiện ích</span>
+          <label class="toggle toggle-sm" title="Bật / tắt tự động chặn web khi đồng hồ tập trung đang chạy">
+            <input type="checkbox" id="blockerToggle" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <div class="blocker-sites" id="blockerSiteList"></div>
+        <form class="plan-form blocker-form" id="blockerForm" autocomplete="off">
+          <input class="form-input" id="blockerSiteInput" maxlength="80" placeholder="Thêm trang web (vd: x.com, reddit.com...)" />
+          <button class="btn btn-primary btn-sm" type="submit" title="Thêm trang muốn chặn">＋</button>
+        </form>
+        <div class="blocker-suggest" id="blockerSuggest"></div>
+        <label class="blocker-opt">
+          <input type="checkbox" id="blockerOpenTabs" /> Chuyển hướng luôn tab web đang mở sẵn khi bắt đầu học
+        </label>
+        <details class="blocker-guide" id="blockerGuide">
+          <summary>🧩 Hướng dẫn cài tiện ích vào Chrome / Edge (1 lần, 15 giây)</summary>
+          <ol>
+            <li>Mở <code>chrome://extensions</code> (hoặc <code>edge://extensions</code>) và bật <strong>Chế độ cho nhà phát triển</strong> (Developer mode).</li>
+            <li>Bấm <strong>Tải tiện ích đã giải nén</strong> (Load unpacked) và chọn thư mục dưới đây:</li>
+          </ol>
+          <div class="blocker-path-row">
+            <code id="blockerExtPath">C:\AI\PersonalProject\MemoFlash\memoflash-blocker</code>
+            <button type="button" class="btn btn-ghost btn-xs" id="blockerCopyPathBtn">📋 Copy</button>
+          </div>
+          <p class="focus-muted">Cài xong tải lại trang này (F5) — trạng thái sẽ chuyển thành <strong>🟢 Đã kết nối</strong>.</p>
+        </details>
+      </div>
+
+      <!-- Nguyên tắc của tôi (focus-plan.js) -->
+      <div class="focus-card" id="rulesCard">
+        <div class="focus-card-head">
+          <h2>📜 Nguyên tắc của tôi</h2>
+          <span class="plan-progress" id="rulesProgress"></span>
+        </div>
+        <form class="plan-form" id="ruleForm" autocomplete="off">
+          <input class="form-input" id="ruleText" maxlength="140" placeholder="Tự đặt nguyên tắc, vd: Học xong mới mở mạng xã hội" />
+          <button class="btn btn-primary btn-sm" type="submit" title="Thêm nguyên tắc">＋</button>
+        </form>
+        <div id="ruleList"></div>
+        <div class="rule-suggest" id="ruleSuggest"></div>
+      </div>
+      </div>
+
+      <div class="focus-stack">
+      <!-- Kế hoạch (focus-plan.js) -->
+      <div class="focus-card" id="planCard">
+        <div class="focus-card-head">
+          <h2>🗓️ Kế hoạch</h2>
+          <div class="plan-head-right">
+            <span class="plan-progress" id="planProgress"></span>
+            <button type="button" class="btn btn-ghost btn-xs hidden" id="planClearDoneBtn" title="Xóa các mục đã hoàn thành ở tab này">🧹 Dọn xong</button>
+          </div>
+        </div>
+        <div class="focus-tabs" id="planTabs">
+          <button data-tab="day">Hôm nay</button><button data-tab="week">Tuần này</button><button data-tab="goal">🎯 Mục tiêu</button>
+        </div>
+        <form class="plan-form" id="planForm" autocomplete="off">
+          <input class="form-input" id="planText" maxlength="120" placeholder="Thêm việc cần làm hôm nay…" />
+          <input class="form-input plan-subj" id="planSubj" list="focusLabelList" maxlength="40" placeholder="Môn" title="Môn học (không bắt buộc) – bấm ▶ ở việc này sẽ bấm giờ cho môn đó" />
+          <input type="number" class="form-input plan-est" id="planEst" min="0" max="12" placeholder="🍅" title="Ước tính mấy phiên Pomodoro (không bắt buộc)" />
+          <select class="form-input plan-prio" id="planPrio" title="Mức độ ưu tiên">
+            <option value="">Ưu tiên</option>
+            <option value="high">🔴 Cao</option>
+            <option value="med">🟡 TB</option>
+            <option value="low">🔵 Thấp</option>
+          </select>
+          <input type="date" class="form-input plan-deadline" id="planDeadline" title="Đặt hạn chót / deadline (không bắt buộc)" />
+          <button type="button" class="btn btn-ghost btn-sm plan-daily-toggle" id="planDailyBtn" aria-pressed="false" title="Lặp lại mỗi ngày (tự đặt lại mỗi sáng)">🔁 Hàng ngày</button>
+          <button class="btn btn-primary btn-sm" type="submit" title="Thêm">＋</button>
+        </form>
+        <div class="plan-toolbar" id="planToolbar">
+          <div class="plan-filters" id="planFilters">
+            <button type="button" class="plan-filter-btn active" data-filter="all">Tất cả</button>
+            <button type="button" class="plan-filter-btn" data-filter="high">🔴 Cao</button>
+            <button type="button" class="plan-filter-btn" data-filter="due">⏰ Có hạn</button>
+            <button type="button" class="plan-filter-btn" data-filter="daily">🔁 Hàng ngày</button>
+          </div>
+          <select class="plan-sort-select" id="planSort" title="Cách sắp xếp danh sách việc">
+            <option value="priority">Xếp: Ưu tiên &amp; Hạn</option>
+            <option value="deadline">Xếp: Hạn gần nhất</option>
+            <option value="manual">Xếp: Tự kéo thả</option>
+          </select>
+        </div>
+        <div id="planList"></div>
+      </div>
+
+      <!-- Thống kê giờ học -->
+      <div class="focus-card">
+        <div class="focus-card-head">
+          <h2>📊 Giờ học</h2>
+          <div class="focus-subj-wrap" id="focusSubjWrap">
+            <button type="button" class="focus-subj-btn" id="focusSubjBtn" aria-haspopup="listbox" aria-expanded="false" title="Chọn môn để xem hoặc xóa thống kê từng môn">
+              <span id="focusSubjBtnText">Tất cả môn</span><span class="focus-subj-caret">▾</span>
+            </button>
+            <div class="focus-subj-menu hidden" id="focusSubjMenu" role="listbox"></div>
+          </div>
+          <button type="button" class="focus-icon-btn focus-del-subj hidden" id="focusDelSubjBtn" title="Xóa toàn bộ thống kê giờ học của môn đang chọn">🗑️</button>
+          <button class="btn btn-ghost btn-sm" id="focusManualBtn" title="Học ngoài app (trên lớp, đọc sách...) thì thêm vào đây">＋ Thêm</button>
+        </div>
+        <form class="focus-manual hidden" id="focusManualForm">
+          <input type="date" class="form-input" id="focusManualDate" required />
+          <input type="number" class="form-input" id="focusManualMin" min="1" max="960" placeholder="Số phút" required />
+          <input class="form-input" id="focusManualLabel" list="focusLabelList" maxlength="40" placeholder="Môn / nội dung" />
+          <button class="btn btn-primary btn-sm" type="submit">Lưu</button>
+          <div class="focus-manual-quick">
+            <button type="button" data-add-min="15">15p</button>
+            <button type="button" data-add-min="30">30p</button>
+            <button type="button" data-add-min="45">45p</button>
+            <button type="button" data-add-min="60">1h</button>
+            <button type="button" data-add-min="90">1h30</button>
+          </div>
+        </form>
+        <div class="focus-totals">
+          <div><b id="focusToday">0p</b><small>Hôm nay</small></div>
+          <div><b id="focusWeek">0p</b><small>Tuần này</small></div>
+          <div><b id="focusMonth">0p</b><small>Tháng này</small></div>
+          <div><b id="focusAll">0p</b><small>Tổng cộng</small></div>
+        </div>
+        <div class="focus-goal">
+          <div class="focus-goal-bar"><div id="focusGoalFill"></div></div>
+          <span id="focusGoalText"></span>
+        </div>
+        <div class="focus-tabs" id="focusChartTabs">
+          <button data-range="7">7 ngày</button><button data-range="30">30 ngày</button><button data-range="12">12 tháng</button>
+        </div>
+        <div class="focus-chart" id="focusChart"></div>
+        <div class="focus-heat-head">
+          <h3 class="focus-sub">Lịch đều đặn · 12 tuần qua</h3>
+          <span class="focus-heat-meta" id="focusHeatMeta"></span>
+        </div>
+        <div class="focus-heatmap-wrap">
+          <div class="focus-heatmap" id="focusHeatmap"></div>
+          <div class="focus-heat-legend"><span>Ít</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>Nhiều</span></div>
+        </div>
+        <div class="focus-sub-row">
+          <h3 class="focus-sub">Theo môn</h3>
+          <div class="focus-tabs focus-tabs-sm" id="focusSubjRange">
+            <button data-r="day">Hôm nay</button><button data-r="week">Tuần</button><button data-r="month">Tháng</button><button data-r="all">Tất cả</button>
+          </div>
+        </div>
+        <div class="focus-subj-viz">
+          <div class="focus-donut-wrap" id="focusDonutWrap"></div>
+          <div class="focus-subj-list" id="focusByLabel"></div>
+        </div>
+        <h3 class="focus-sub">Phiên học gần đây</h3>
+        <div id="focusLog"></div>
+        <button type="button" class="btn btn-ghost btn-sm hidden" id="focusLogMoreBtn" style="width:100%;justify-content:center;margin-top:.55rem;"></button>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== CHI TIÊU: ghi khoản chi, tổng theo ngày / tuần / tháng, danh mục, ngân sách (money.js / money.css) ========== -->
+  <section class="view" id="view-money">
+    <div class="view-header">
+      <div>
+        <h1 class="view-title">Chi tiêu</h1>
+        <p class="view-subtitle">Ghi nhanh các khoản chi, xem tổng theo ngày, tuần, tháng và theo danh mục</p>
+      </div>
+    </div>
+    <div class="mn-totals">
+      <div><small>Hôm nay</small><b id="mnToday">0 ₫</b></div>
+      <div><small>Tuần này</small><b id="mnWeek">0 ₫</b></div>
+      <div><small>Tháng này</small><b id="mnMonthNow">0 ₫</b></div>
+    </div>
+    <div class="mn-grid">
+      <div class="mn-card">
+        <form class="mn-form" id="mnForm" autocomplete="off">
+          <h2 class="mn-h2">Ghi khoản chi</h2>
+          <div class="mn-amount-row">
+            <input class="form-input mn-amount" id="mnAmount" inputmode="decimal" maxlength="40" placeholder="Số tiền – vd 35k, 1tr2, 150000" />
+            <span class="mn-preview" id="mnPreview"></span>
+            <div class="mn-quick-amts" id="mnQuickAmts">
+              <button type="button" data-amt="25k">25k</button>
+              <button type="button" data-amt="35k">35k</button>
+              <button type="button" data-amt="50k">50k</button>
+              <button type="button" data-amt="100k">100k</button>
+              <button type="button" data-amt="200k">200k</button>
+            </div>
+          </div>
+          <div class="mn-cats" id="mnCats"></div>
+          <input class="form-input" id="mnNote" maxlength="120" placeholder="Ghi chú (không bắt buộc) – vd: cơm trưa, đổ xăng" />
+          <div class="mn-form-row">
+            <label class="mn-date"><input type="date" class="form-input" id="mnDate" /><span id="mnDateHint"></span></label>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="mnCancel">Hủy sửa</button>
+            <button type="submit" class="btn btn-primary" id="mnSave">＋ Ghi lại</button>
+          </div>
+        </form>
+        <label class="mn-budget-set">🎯 Ngân sách mỗi tháng
+          <input class="form-input" id="mnBudget" inputmode="decimal" maxlength="20" placeholder="vd 5tr – để trống nếu không đặt" />
+        </label>
+      </div>
+      <div class="mn-card">
+        <div class="mn-month">
+          <button type="button" class="mn-btn" id="mnPrev" title="Tháng trước">‹</button>
+          <h2 class="mn-h2" id="mnMonthLabel">Tháng</h2>
+          <button type="button" class="mn-btn" id="mnNext" title="Tháng sau">›</button>
+        </div>
+        <div class="mn-month-total"><b id="mnMonthTotal">0 ₫</b><small id="mnMonthSub"></small></div>
+        <div class="mn-budget hidden" id="mnBudgetBox"><div class="mn-budget-bar"><div id="mnBudgetFill"></div></div><span id="mnBudgetText"></span></div>
+        <h3 class="mn-sub">Theo danh mục</h3>
+        <div id="mnByCat"></div>
+        <h3 class="mn-sub">Các khoản chi</h3>
+        <div class="mn-filter hidden" id="mnFilterNote"></div>
+        <input type="search" class="form-input mn-search" id="mnSearch" placeholder="🔍 Tìm khoản chi trong tháng..." />
+        <div class="mn-list" id="mnList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== SETTINGS ========== -->
+  <section class="view" id="view-settings">
+    <div class="view-header"><h1 class="view-title">Cài đặt</h1></div>
+    <div class="settings-group">
+      <h2 class="settings-group-title">🎨 Giao diện &amp; Cá nhân hóa</h2>
+      <div class="setting-item">
+        <div class="setting-info"><div class="setting-name">Chế độ màu</div><div class="setting-desc">Chọn giao diện Tối dịu mắt hoặc Sáng</div></div>
+        <div class="theme-seg" id="settingsThemeGroup">
+          <button type="button" data-set-theme="dark">🌙 Tối</button>
+          <button type="button" data-set-theme="light">☀️ Sáng</button>
+        </div>
+      </div>
+      <div class="setting-item">
+        <div class="setting-info"><div class="setting-name">Màu chủ đạo</div><div class="setting-desc">Áp dụng cho nút bấm, thẻ đang chọn và thanh tiến độ</div></div>
+        <div class="accent-swatches" id="accentColorPicker">
+          <button type="button" class="accent-swatch active" data-accent="indigo" style="--sw:#7c6ff7" title="Tím Indigo"></button>
+          <button type="button" class="accent-swatch" data-accent="ocean" style="--sw:#3b82f6" title="Xanh Ocean"></button>
+          <button type="button" class="accent-swatch" data-accent="emerald" style="--sw:#10b981" title="Xanh Ngọc"></button>
+          <button type="button" class="accent-swatch" data-accent="sunset" style="--sw:#f97316" title="Cam Hoàng hôn"></button>
+          <button type="button" class="accent-swatch" data-accent="sakura" style="--sw:#ec4899" title="Hồng Sakura"></button>
+        </div>
+      </div>
+      <div class="setting-item">
+        <div class="setting-info"><div class="setting-name">Phím tắt điều hướng</div><div class="setting-desc">Xem tất cả phím tắt (bấm phím <kbd>?</kbd> ở mọi trang)</div></div>
+        <button type="button" class="btn btn-ghost btn-sm" id="openShortcutsBtn">⌨️ Xem bảng phím tắt</button>
+      </div>
+    </div>
+    <div class="settings-group">
+      <h2 class="settings-group-title">🔔 Nhắc nhở</h2>
+      <div class="setting-item">
+        <div class="setting-info"><div class="setting-name">Bật thông báo nhắc học</div><div class="setting-desc">Nhắc khi có thẻ cần ôn</div></div>
+        <label class="toggle"><input type="checkbox" id="notifToggle" /><span class="toggle-slider"></span></label>
+      </div>
+      <div class="setting-item"><div class="setting-info"><div class="setting-name">Giờ nhắc học</div><div class="setting-desc">Nhắc mỗi ngày vào lúc</div></div><input type="time" class="time-input" id="notifTime" value="08:00" /></div>
+    </div>
+    <div class="settings-group">
+      <h2 class="settings-group-title">🎴 Thẻ học</h2>
+      <div class="setting-item"><div class="setting-info"><div class="setting-name">Thẻ mới tối đa / ngày</div><div class="setting-desc">Mỗi deck</div></div><input type="number" class="number-input" id="newCardsPerDay" value="20" min="1" max="100" /></div>
+      <div class="setting-item"><div class="setting-info"><div class="setting-name">Thẻ ôn tối đa / ngày</div><div class="setting-desc">Mỗi deck</div></div><input type="number" class="number-input" id="reviewsPerDay" value="100" min="1" max="500" /></div>
+      <div class="setting-item">
+        <div class="setting-info"><div class="setting-name">Xáo trộn thứ tự thẻ</div><div class="setting-desc">Học ngẫu nhiên</div></div>
+        <label class="toggle"><input type="checkbox" id="shuffleToggle" checked /><span class="toggle-slider"></span></label>
+      </div>
+      <div class="setting-item">
+        <div class="setting-info"><div class="setting-name">Tự phát âm khi học</div><div class="setting-desc">Tắt = chỉ đọc khi bạn chủ động bấm loa hoặc phím P (khuyên dùng)</div></div>
+        <label class="toggle"><input type="checkbox" id="autoPlayToggle" /><span class="toggle-slider"></span></label>
+      </div>
+    </div>
+    <div class="settings-group" id="gdriveSyncGroup">
+      <h2 class="settings-group-title">☁️ Đồng bộ Google Drive (PC ↔ Máy tính bảng)</h2>
+      <div class="gdrive-card">
+        <div class="gdrive-head">
+          <span class="gdrive-status idle" id="gdriveStatusBadge">⚪ Chưa cấu hình</span>
+          <div class="gdrive-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="gdriveConnectBtn">🔑 Đăng nhập Google</button>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="gdriveSyncNowBtn">🔄 Đồng bộ ngay</button>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="gdriveDisconnectBtn">Ngắt kết nối</button>
+          </div>
+        </div>
+        <div class="gdrive-info" id="gdriveAccountInfo">Đồng bộ toàn bộ thẻ, ghi chú (kèm ảnh), lịch học và chi tiêu qua Google Drive cá nhân.</div>
+        <div class="gdrive-row">
+          <input type="text" class="form-input" id="gdriveClientIdInput" placeholder="Dán Google OAuth Client ID (...apps.googleusercontent.com)" autocomplete="off" />
+          <button type="button" class="btn btn-ghost btn-sm" id="gdriveSaveClientIdBtn">💾 Lưu ID</button>
+        </div>
+        <div class="gdrive-row">
+          <input type="url" class="form-input" id="gdriveWebUrlInput" placeholder="Link web GitHub Pages (vd: https://ten-ban.github.io/memoflash)" autocomplete="off" />
+          <button type="button" class="btn btn-ghost btn-sm" id="gdriveShareLinkBtn">📱 Copy link mở trên Tablet</button>
+        </div>
+        <div class="gdrive-pwa-row hidden" id="pwaInstallRow">
+          <span>📲 Cài MemoFlash ra màn hình chính để học toàn màn hình (cả khi mất mạng):</span>
+          <button type="button" class="btn btn-primary btn-sm" id="pwaInstallBtn">📲 Cài thành App</button>
+        </div>
+        <details class="blocker-guide gdrive-guide" id="gdriveGuide">
+          <summary>📖 Hướng dẫn thiết lập 1 lần (3 bước, miễn phí)</summary>
+          <ol>
+            <li>Đưa thư mục MemoFlash lên <strong>GitHub</strong> và bật <strong>Settings → Pages</strong> để có link <code>https://&lt;tên&gt;.github.io/memoflash</code>.</li>
+            <li>Vào <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a> → bật <strong>Google Drive API</strong> → tạo <strong>OAuth Client ID</strong> (loại Web application), thêm 2 Authorized JavaScript origins: <code>http://localhost:7823</code> và link <code>https://&lt;tên&gt;.github.io</code>, thêm Gmail của bạn vào <em>Test users</em>.</li>
+            <li>Dán Client ID vào ô trên → bấm <strong>Lưu ID</strong> → bấm <strong>Đăng nhập Google</strong> trên PC để đẩy dữ liệu lên Drive, rồi copy link gửi sang máy tính bảng Android mở là xong.</li>
+          </ol>
+        </details>
+      </div>
+    </div>
+    <div class="settings-group">
+      <h2 class="settings-group-title">📁 Lưu trữ vào file (mọi trình duyệt)</h2>
+      <div class="file-storage-info" id="fileStorageInfo">
+        <div class="file-storage-status-row">
+          <span class="file-status-badge status-warn" id="fileStorageStatus">⏳ Đang kiểm tra...</span>
+          <button class="btn btn-ghost btn-sm" id="pickFolderBtn">🔄 Thử kết nối lại</button>
+        </div>
+        <div class="file-storage-path" id="fileSavePath">Đang kiểm tra server...</div>
+        <div class="file-storage-hint">
+          Nhấp đúp vào biểu tượng <code>MemoFlash</code> trên màn hình Desktop hoặc <code>MemoFlash.vbs</code> để mở app.
+          Ứng dụng chạy ngầm không hiện terminal đen, tự mở trình duyệt,
+          và <strong>tự động tắt khi bạn đóng web</strong>. Dữ liệu lưu an toàn tại
+          <code>Documents\MemoFlash\memoflash_data.json</code>.
+        </div>
+      </div>
+    </div>
+    <div class="settings-group">
+      <h2 class="settings-group-title">💾 Dữ liệu</h2>
+      <div class="setting-item"><div class="setting-info"><div class="setting-name">Xuất dữ liệu</div><div class="setting-desc">Tải về file JSON</div></div><button class="btn btn-ghost" id="exportBtn">Xuất</button></div>
+      <div class="setting-item"><div class="setting-info"><div class="setting-name">Nhập dữ liệu</div><div class="setting-desc">Khôi phục từ file JSON</div></div><label class="btn btn-ghost" style="cursor:pointer">Nhập<input type="file" accept=".json" id="importFile" style="display:none" /></label></div>
+      <div class="setting-item"><div class="setting-info"><div class="setting-name" style="color:var(--danger)">Xóa toàn bộ dữ liệu</div><div class="setting-desc">Chỉ có 15 giây để bấm Hoàn tác!</div></div><button class="btn btn-danger" id="resetBtn">Xóa</button></div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ===================== MODALS ===================== -->
+
+<!-- FOLDER MODAL -->
+<div class="modal-overlay hidden" id="folderModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="folderModalTitle">Tạo thư mục mới</h2>
+      <button class="modal-close" id="folderModalClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <label class="form-label">Tên thư mục <span class="required">*</span></label>
+      <input type="text" class="form-input" id="folderNameInput" placeholder="VD: Đại học, Tiếng Anh, Lập trình..." />
+      <label class="form-label" style="margin-top:1rem">Thư mục cha</label>
+      <select class="form-input" id="folderParentSelect">
+        <option value="">— Gốc (không có thư mục cha) —</option>
+      </select>
+      <label class="form-label" style="margin-top:1rem">Màu sắc</label>
+      <div class="color-picker" id="folderColorPicker">
+        <button class="color-option selected" data-color="#6C63FF" style="background:#6C63FF"></button>
+        <button class="color-option" data-color="#FF6B8A" style="background:#FF6B8A"></button>
+        <button class="color-option" data-color="#00D4A3" style="background:#00D4A3"></button>
+        <button class="color-option" data-color="#FF8C42" style="background:#FF8C42"></button>
+        <button class="color-option" data-color="#4ECDC4" style="background:#4ECDC4"></button>
+        <button class="color-option" data-color="#FFD93D" style="background:#FFD93D"></button>
+        <button class="color-option" data-color="#FF6B6B" style="background:#FF6B6B"></button>
+        <button class="color-option" data-color="#A29BFE" style="background:#A29BFE"></button>
+      </div>
+      <label class="form-label" style="margin-top:1rem">Biểu tượng</label>
+      <div class="emoji-picker" id="folderEmojiPicker">
+        <button class="emoji-option selected" data-emoji="📁">📁</button>
+        <button class="emoji-option" data-emoji="🏫">🏫</button>
+        <button class="emoji-option" data-emoji="💼">💼</button>
+        <button class="emoji-option" data-emoji="🔬">🔬</button>
+        <button class="emoji-option" data-emoji="🎓">🎓</button>
+        <button class="emoji-option" data-emoji="💡">💡</button>
+        <button class="emoji-option" data-emoji="🌐">🌐</button>
+        <button class="emoji-option" data-emoji="🎯">🎯</button>
+        <button class="emoji-option" data-emoji="📝">📝</button>
+        <button class="emoji-option" data-emoji="⭐">⭐</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="folderModalCancel">Hủy</button>
+      <button class="btn btn-primary" id="folderModalSave">Tạo thư mục</button>
+    </div>
+  </div>
+</div>
+
+<!-- DECK MODAL -->
+<div class="modal-overlay hidden" id="deckModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="deckModalTitle">Tạo Deck mới</h2>
+      <button class="modal-close" id="deckModalClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <label class="form-label">Tên Deck <span class="required">*</span></label>
+      <input type="text" class="form-input" id="deckNameInput" placeholder="VD: Tiếng Anh cơ bản, Công thức Toán..." />
+      <label class="form-label" style="margin-top:1rem">Mô tả</label>
+      <input type="text" class="form-input" id="deckDescInput" placeholder="Mô tả ngắn..." />
+      <label class="form-label" style="margin-top:1rem">Thư mục</label>
+      <select class="form-input" id="deckFolderSelect">
+        <option value="">— Không có thư mục —</option>
+      </select>
+      <label class="form-label" style="margin-top:1rem">Màu sắc</label>
+      <div class="color-picker" id="deckColorPicker">
+        <button class="color-option selected" data-color="#6C63FF" style="background:#6C63FF"></button>
+        <button class="color-option" data-color="#FF6B8A" style="background:#FF6B8A"></button>
+        <button class="color-option" data-color="#00D4A3" style="background:#00D4A3"></button>
+        <button class="color-option" data-color="#FF8C42" style="background:#FF8C42"></button>
+        <button class="color-option" data-color="#4ECDC4" style="background:#4ECDC4"></button>
+        <button class="color-option" data-color="#FFD93D" style="background:#FFD93D"></button>
+        <button class="color-option" data-color="#FF6B6B" style="background:#FF6B6B"></button>
+        <button class="color-option" data-color="#A29BFE" style="background:#A29BFE"></button>
+      </div>
+      <label class="form-label" style="margin-top:1rem">Biểu tượng</label>
+      <div class="emoji-picker" id="deckEmojiPicker">
+        <button class="emoji-option selected" data-emoji="📚">📚</button>
+        <button class="emoji-option" data-emoji="🇬🇧">🇬🇧</button>
+        <button class="emoji-option" data-emoji="🧮">🧮</button>
+        <button class="emoji-option" data-emoji="🔬">🔬</button>
+        <button class="emoji-option" data-emoji="📖">📖</button>
+        <button class="emoji-option" data-emoji="🎵">🎵</button>
+        <button class="emoji-option" data-emoji="💻">💻</button>
+        <button class="emoji-option" data-emoji="🌍">🌍</button>
+        <button class="emoji-option" data-emoji="⚗️">⚗️</button>
+        <button class="emoji-option" data-emoji="🧬">🧬</button>
+        <button class="emoji-option" data-emoji="📐">📐</button>
+        <button class="emoji-option" data-emoji="🏛️">🏛️</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="deckModalCancel">Hủy</button>
+      <button class="btn btn-primary" id="deckModalSave">Tạo Deck</button>
+    </div>
+  </div>
+</div>
+
+<!-- DECK DETAIL MODAL -->
+<div class="modal-overlay hidden" id="deckDetailModal">
+  <div class="modal modal-large">
+    <div class="modal-header">
+      <div class="deck-detail-title"><span id="deckDetailEmoji"></span><h2 class="modal-title" id="deckDetailName"></h2></div>
+      <div style="display:flex;gap:.5rem;align-items:center">
+        <button class="btn btn-ghost btn-sm" id="editDeckBtn">✏️ Sửa</button>
+        <button class="btn btn-danger btn-sm" id="deleteDeckBtn">🗑️</button>
+        <button class="modal-close" id="deckDetailClose">✕</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="deck-detail-actions">
+        <button class="btn btn-primary" id="studyDeckBtn">🧠 Học Deck này</button>
+        <button class="btn btn-ghost hidden" id="studyStarredDeckBtn" title="Chỉ ôn các thẻ đã đánh dấu sao trong bộ này">⭐ Học thẻ đánh dấu</button>
+        <button class="btn btn-ghost" id="addCardBtn">+ Thêm thẻ</button>
+        <button class="btn btn-ghost" id="bulkAddCardBtn" title="Dán cả danh sách từ vựng (kể cả từ Excel / Google Sheets)">📋 Thêm nhiều thẻ</button>
+        <button class="btn btn-ghost" id="resetDeckBtn" title="Đặt lại bộ đếm ngày học của toàn bộ thẻ trong bộ này về Ngày 1">↺ Đặt lại tất cả thẻ</button>
+      </div>
+      <div class="card-search-bar">
+        <input type="text" class="form-input" id="cardSearchInput" placeholder="🔍 Tìm kiếm thẻ..." />
+        <button type="button" class="btn btn-ghost btn-sm" id="cardStarFilterBtn" title="Chỉ hiện thẻ đã đánh dấu sao">⭐ Đánh dấu</button>
+      </div>
+      <div class="card-list" id="cardList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- CARD MODAL -->
+<div class="modal-overlay hidden" id="cardModal">
+  <div class="modal modal-large">
+    <div class="modal-header">
+      <h2 class="modal-title" id="cardModalTitle">Thêm thẻ mới</h2>
+      <button class="modal-close" id="cardModalClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="card-editor">
+        <div class="card-editor-panel">
+          <label class="form-label">Mặt trước <span class="required">*</span></label>
+          <textarea class="form-input form-textarea" id="cardFrontInput" placeholder="Từ, câu hỏi, khái niệm..."></textarea>
+          <div class="card-dict-row">
+            <button type="button" class="btn btn-ghost btn-sm" id="cardDictLookupBtn" title="Tự điền loại từ, phiên âm, câu ví dụ (Wiktionary, miễn phí). Thẻ mới: gõ xong từ là tự tra.">🔎 Tra từ</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="cardOpenCambridgeBtn" title="Mở trang Cambridge của từ này. Trên trang đó bấm Ctrl+A rồi Ctrl+C, quay lại đây bấm Ctrl+V → lấy loại từ, phiên âm, cấp độ CEFR, ví dụ, collocations">📖 Cambridge</button>
+            <span class="card-dict-status" id="cardDictStatus"></span>
+          </div>
+          <label class="form-label" style="margin-top:.75rem">Ảnh mặt trước</label>
+          <div class="image-upload-zone" id="frontImageZone">
+            <div class="image-upload-placeholder" id="frontImagePlaceholder"><span>📷</span><p>Kéo thả hoặc <span class="upload-link">nhấn để chọn</span></p></div>
+            <img class="image-preview hidden" id="frontImagePreview" alt="" />
+            <button class="image-remove hidden" id="frontImageRemove">✕</button>
+            <input type="file" accept="image/*" class="hidden" id="frontImageInput" />
+          </div>
+        </div>
+        <div class="card-editor-divider">
+          <div class="divider-line"></div><div class="divider-icon">↔</div><div class="divider-line"></div>
+        </div>
+        <div class="card-editor-panel">
+          <label class="form-label">Mặt sau <span class="required">*</span></label>
+          <textarea class="form-input form-textarea" id="cardBackInput" placeholder="Nghĩa, đáp án, giải thích..."></textarea>
+          <label class="form-label" style="margin-top:.75rem">Ảnh mặt sau</label>
+          <div class="image-upload-zone" id="backImageZone">
+            <div class="image-upload-placeholder" id="backImagePlaceholder"><span>📷</span><p>Kéo thả hoặc <span class="upload-link">nhấn để chọn</span></p></div>
+            <img class="image-preview hidden" id="backImagePreview" alt="" />
+            <button class="image-remove hidden" id="backImageRemove">✕</button>
+            <input type="file" accept="image/*" class="hidden" id="backImageInput" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Example sentence (full width) -->
+      <div style="margin-top:1rem">
+        <label class="form-label">💬 Câu ví dụ / Ghi chú thêm</label>
+        <textarea class="form-input form-textarea" id="cardExampleInput" placeholder="VD: 'I love learning English.' – Tôi thích học tiếng Anh. / Ghi chú, công thức mở rộng..."></textarea>
+      </div>
+
+      <!-- Audio -->
+      <div style="margin-top:1rem;background:var(--surface);padding:.85rem;border-radius:var(--radius-sm);border:1px solid var(--border);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;">
+          <label style="margin:0;cursor:pointer;display:flex;align-items:center;gap:.5rem;font-weight:600;font-size:.875rem;color:var(--text);">
+            <input type="checkbox" id="cardHasAudioCheckbox" checked style="width:16px;height:16px;accent-color:var(--primary);cursor:pointer;" />
+            <span>🔊 Bật âm thanh phát âm cho thẻ</span>
+          </label>
+          <button type="button" class="btn btn-ghost btn-sm" id="autoFetchAudioBtn" style="color:var(--primary);font-size:.8rem;padding:.25rem .6rem;" title="Gọi API từ điển uy tín lấy phát âm bản xứ chuẩn và phiên âm IPA">
+            🌐 Lấy phát âm &amp; IPA online
+          </button>
+        </div>
+        <div id="cardAudioBody" style="margin-top:.75rem;">
+          <div class="audio-upload-zone" id="audioUploadZone">
+            <div class="audio-upload-content" id="audioUploadContent">
+              <button class="btn btn-ghost btn-sm" id="audioUploadBtn">📁 Tải lên file</button>
+              <button class="btn btn-ghost btn-sm" id="audioRecordBtn">🎤 Ghi âm</button>
+              <input type="file" accept="audio/*" class="hidden" id="audioFileInput" />
+            </div>
+            <div class="audio-preview hidden" id="audioPreview">
+              <audio controls id="audioPreviewEl" style="flex:1;height:36px;"></audio>
+              <button class="btn btn-danger btn-sm" id="audioRemoveBtn">✕ Xóa</button>
+            </div>
+          </div>
+          <div style="font-size:.75rem;color:var(--text-3);margin-top:.4rem;">
+            💡 Thẻ từ vựng có thể tải âm thanh hoặc để trống (app sẽ tự phát âm chuẩn 0ms khi nhấn loa). Thẻ cấu trúc ngữ pháp/công thức có thể bỏ tích để tắt âm thanh.
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:1rem">
+        <label class="form-label">Tags (phân cách dấu phẩy)</label>
+        <input type="text" class="form-input" id="cardTagsInput" placeholder="VD: động từ, grammar, chương 3..." />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost btn-sm" id="cardModalResetBtn" style="margin-right:auto;display:none;" title="Đặt lại tiến độ ôn tập thẻ này về Ngày 1 (thẻ mới)">↺ Đặt lại tiến độ</button>
+      <button class="btn btn-ghost" id="cardModalCancel">Hủy</button>
+      <button class="btn btn-ghost" id="cardModalSaveAdd" title="Phím tắt: Ctrl + Enter">Lưu &amp; thêm tiếp <kbd style="font-size:.7rem;margin-left:.25rem;">Ctrl+Enter</kbd></button>
+      <button class="btn btn-primary" id="cardModalSave">Lưu</button>
+    </div>
+  </div>
+</div>
+
+<!-- BULK ADD MODAL -->
+<div class="modal-overlay hidden" id="bulkAddModal">
+  <div class="modal modal-large">
+    <div class="modal-header">
+      <h2 class="modal-title">📋 Thêm nhiều thẻ cùng lúc</h2>
+      <button class="modal-close" id="bulkAddClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:.85rem;color:var(--text-2);margin-bottom:.6rem;line-height:1.6">
+        Mỗi dòng 1 thẻ: <code>mặt trước | mặt sau | câu ví dụ</code> (câu ví dụ không bắt buộc).<br />
+        Cũng nhận: dán thẳng từ <strong>Excel / Google Sheets</strong> (các cột), hoặc <code>từ - nghĩa</code>, <code>từ: nghĩa</code>, <code>từ = nghĩa</code>.
+      </p>
+      <textarea class="form-input form-textarea" id="bulkAddInput" rows="12" spellcheck="false" placeholder="apple | quả táo | I eat an apple every day.&#10;book - quyển sách&#10;take off: cất cánh; cởi (quần áo)"></textarea>
+      <label style="display:flex;align-items:center;gap:.5rem;margin-top:.75rem;font-size:.875rem;cursor:pointer;">
+        <input type="checkbox" id="bulkSkipDuplicates" checked style="width:16px;height:16px;accent-color:var(--primary);" />
+        Bỏ qua từ đã có trong deck
+      </label>
+      <p id="bulkAddPreview" style="margin-top:.6rem;font-size:.85rem;color:var(--text-2)"></p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="bulkAddCancel">Hủy</button>
+      <button class="btn btn-primary" id="bulkAddSave" disabled>Thêm thẻ</button>
+    </div>
+  </div>
+</div>
+
+<!-- BẢNG PHÍM TẮT GHI CHÚ (Ctrl + /) -->
+<div class="modal-overlay hidden" id="shortcutsModal">
+  <div class="modal shortcuts-modal">
+    <div class="modal-header">
+      <h2 class="modal-title">⌨️ Phím tắt ghi chú</h2>
+      <button class="modal-close" id="shortcutsModalClose">✕</button>
+    </div>
+    <div class="modal-body shortcuts-grid">
+      <section>
+        <h3>Định dạng chữ</h3>
+        <dl>
+          <dt><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd></dt><dd>Đậm / nghiêng / gạch chân</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd></dt><dd>Gạch ngang chữ</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd></dt><dd>Bôi màu dạ quang</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>\</kbd></dt><dd>Xóa định dạng</dd>
+        </dl>
+        <h3>Đoạn văn</h3>
+        <dl>
+          <dt><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Tiêu đề 1 / 2 / 3</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>0</kbd></dt><dd>Về chữ thường</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>8</kbd></dt><dd>Danh sách chấm</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>7</kbd></dt><dd>Danh sách số</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>9</kbd></dt><dd>Checklist (Enter = thêm mục, Enter ở mục trống = thoát)</dd>
+          <dt><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></dt><dd>Thụt vào / lùi ra trong danh sách · sang ô sau / ô trước trong bảng</dd>
+        </dl>
+      </section>
+      <section>
+        <h3>Gõ nhanh ở đầu dòng</h3>
+        <dl>
+          <dt><code>#</code> <code>##</code> <code>###</code> + <kbd>Space</kbd></dt><dd>Tiêu đề 1 / 2 / 3</dd>
+          <dt><code>-</code> + <kbd>Space</kbd></dt><dd>Danh sách chấm</dd>
+          <dt><code>1.</code> + <kbd>Space</kbd></dt><dd>Danh sách số</dd>
+          <dt><code>[]</code> + <kbd>Space</kbd></dt><dd>Checklist</dd>
+          <dt><code>&gt;</code> + <kbd>Space</kbd></dt><dd>Trích dẫn</dd>
+          <dt><code>---</code> + <kbd>Enter</kbd></dt><dd>Đường kẻ ngang</dd>
+          <dt><code>```</code> + <kbd>Enter</kbd></dt><dd>Khối code</dd>
+        </dl>
+        <h3>Chèn &amp; khác</h3>
+        <dl>
+          <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></dt><dd>Chèn công thức toán</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd></dt><dd>Chèn bảng</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>V</kbd></dt><dd>Dán ảnh, bảng, công thức</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></dt><dd>Ẩn / hiện thanh công cụ</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>G</kbd></dt><dd>Nhảy tới trang… (hoặc bấm "Trang x / y")</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>S</kbd></dt><dd>Lưu ngay (app vẫn tự lưu)</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></dt><dd>Hoàn tác / làm lại</dd>
+          <dt><kbd>Ctrl</kbd>+ cuộn chuột</dt><dd>Phóng to / thu nhỏ trang giấy</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>/</kbd></dt><dd>Mở bảng phím tắt này</dd>
+        </dl>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- TRACKER (bảng theo dõi theo ngày) MODAL -->
+<div class="modal-overlay hidden" id="trackerModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="trackerModalTitle">✅ Bảng theo dõi theo ngày</h2>
+      <button class="modal-close" id="trackerModalClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="tracker-extend-info hidden" id="trackerExtendInfo">Con trỏ đang ở trong một bảng theo dõi → thêm các ngày tiếp theo vào bảng này.</p>
+      <div class="form-group" id="trackerItemsGroup">
+        <label class="form-label" for="trackerItemsInput">Các việc cần theo dõi (mỗi dòng 1 việc)</label>
+        <textarea class="form-input form-textarea" id="trackerItemsInput" rows="4" placeholder="Đọc 1 paper&#10;Học 20 từ vựng&#10;Tập thể dục"></textarea>
+      </div>
+      <div style="display:flex;gap:.75rem;flex-wrap:wrap;">
+        <div class="form-group" style="flex:1;min-width:140px;">
+          <label class="form-label" for="trackerDaysSelect">Số ngày</label>
+          <select class="form-input" id="trackerDaysSelect">
+            <option value="7">7 ngày</option>
+            <option value="14">14 ngày</option>
+            <option value="30" selected>30 ngày</option>
+            <option value="60">60 ngày</option>
+            <option value="90">90 ngày</option>
+          </select>
+        </div>
+        <div class="form-group" style="flex:1;min-width:140px;" id="trackerStartGroup">
+          <label class="form-label" for="trackerStartInput">Bắt đầu từ ngày</label>
+          <input type="date" class="form-input" id="trackerStartInput" />
+        </div>
+      </div>
+      <label style="display:inline-flex;align-items:center;gap:.4rem;font-size:.85rem;cursor:pointer;" id="trackerNoteColLabel">
+        <input type="checkbox" id="trackerNoteColCheckbox" checked style="accent-color:var(--primary);" /> Thêm cột "Ghi chú" để ghi thêm mỗi ngày
+      </label>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="trackerCancelBtn">Hủy</button>
+      <button class="btn btn-primary" id="trackerSaveBtn" title="Ctrl + Enter">Tạo bảng</button>
+    </div>
+  </div>
+</div>
+
+<!-- MATH (LaTeX) MODAL -->
+<div class="modal-overlay hidden" id="mathModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title">∑ Công thức (LaTeX)</h2>
+      <button class="modal-close" id="mathModalClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <textarea class="form-input form-textarea" id="mathInput" rows="3" spellcheck="false" style="font-family:'Fira Code',Consolas,monospace;" placeholder="VD: \frac{a+b}{2}   x^2 + y^2 = r^2   \sum_{i=1}^{n} i"></textarea>
+      <label style="display:flex;align-items:center;gap:.5rem;margin-top:.6rem;font-size:.875rem;cursor:pointer;">
+        <input type="checkbox" id="mathDisplayCheckbox" style="width:16px;height:16px;accent-color:var(--primary);" />
+        Hiển thị riêng 1 dòng, căn giữa
+      </label>
+      <div class="math-preview" id="mathPreview"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-danger btn-sm" id="mathDeleteBtn" style="margin-right:auto;">🗑️ Xóa công thức</button>
+      <button class="btn btn-ghost" id="mathCancelBtn">Hủy</button>
+      <button class="btn btn-primary" id="mathSaveBtn" title="Ctrl + Enter">Lưu</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div class="modal-overlay hidden" id="confirmModal">
+  <div class="modal modal-sm">
+    <div class="modal-header"><h2 class="modal-title" id="confirmTitle">Xác nhận</h2></div>
+    <div class="modal-body"><p id="confirmMessage"></p></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="confirmCancel">Hủy</button>
+      <button class="btn btn-danger" id="confirmOk">Xác nhận</button>
+    </div>
+  </div>
+</div>
+
+<!-- COMMAND PALETTE (Ctrl+K) -->
+<div class="cmd-overlay hidden" id="cmdPaletteModal" role="dialog" aria-modal="true" aria-label="Tìm nhanh">
+  <div class="cmd-box">
+    <div class="cmd-input-row">
+      <span class="cmd-search-ico">🔍</span>
+      <input type="text" class="cmd-input" id="cmdPaletteInput" placeholder="Tìm nhanh deck, ghi chú, thẻ học hoặc hành động…" autocomplete="off" />
+      <kbd>Esc</kbd>
+    </div>
+    <div class="cmd-list" id="cmdPaletteList"></div>
+    <div class="cmd-footer">
+      <span><kbd>↑</kbd><kbd>↓</kbd> di chuyển</span>
+      <span><kbd>Enter</kbd> mở / chạy</span>
+      <span><kbd>Ctrl</kbd>+<kbd>K</kbd> đóng</span>
+    </div>
+  </div>
+</div>
+
+<!-- GLOBAL SHORTCUTS MODAL (?) -->
+<div class="modal-overlay hidden" id="shortcutsModal">
+  <div class="modal modal-large">
+    <div class="modal-header">
+      <h2 class="modal-title">⌨️ Phím tắt MemoFlash</h2>
+      <button class="modal-close" id="shortcutsModalClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="shortcuts-grid">
+        <div class="shortcuts-col">
+          <h3>🌐 Toàn ứng dụng</h3>
+          <dl>
+            <dt><kbd>Ctrl</kbd>+<kbd>K</kbd></dt><dd>Mở bảng Tìm nhanh</dd>
+            <dt><kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>7</kbd></dt><dd>Chuyển nhanh giữa 7 mục</dd>
+            <dt><kbd>?</kbd></dt><dd>Mở bảng phím tắt này</dd>
+            <dt><kbd>Esc</kbd></dt><dd>Đóng cửa sổ đang mở</dd>
+          </dl>
+          <h3>⏱️ Góc học tập</h3>
+          <dl>
+            <dt><kbd>Space</kbd></dt><dd>Bắt đầu / Tạm dừng đồng hồ</dd>
+            <dt>Bấm đúp dòng</dt><dd>Sửa tên việc / mục tiêu / nguyên tắc</dd>
+          </dl>
+        </div>
+        <div class="shortcuts-col">
+          <h3>🧠 Khi đang học thẻ</h3>
+          <dl>
+            <dt><kbd>Space</kbd></dt><dd>Lật thẻ (chế độ Lật thẻ)</dd>
+            <dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>Chấm mức nhớ / chọn đáp án</dd>
+            <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>Chuyển thẻ trước / sau</dd>
+            <dt><kbd>P</kbd> / <kbd>A</kbd></dt><dd>Nghe phát âm tiếng Anh</dd>
+            <dt><kbd>E</kbd></dt><dd>Sửa thẻ hiện tại</dd>
+            <dt><kbd>S</kbd></dt><dd>Đánh dấu sao thẻ quan trọng</dd>
+            <dt><kbd>Z</kbd></dt><dd>Bật / tắt Chế độ tập trung</dd>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FULLSCREEN FOCUS SANCTUARY (Flocus-style) -->
+<div class="fs-overlay hidden" id="focusFsOverlay" data-fs-theme="aurora" role="dialog" aria-modal="true" aria-label="Chế độ tập trung toàn màn hình">
+  <div class="fs-topbar">
+    <div class="fs-pills">
+      <span class="fs-pill" id="fsSubjPill">⏱️ Tập trung</span>
+      <div class="fs-task-pill hidden" id="fsTaskPill">
+        <button type="button" class="fs-task-done" id="fsTaskDoneBtn" title="Đánh dấu xong việc này">○</button>
+        <span id="fsTaskText"></span>
+      </div>
+    </div>
+    <div class="fs-top-right">
+      <div class="fs-themes" id="fsThemePicker" title="Đổi không gian nền">
+        <button type="button" data-fs-theme="aurora" title="Aurora Midnight">🌌</button>
+        <button type="button" data-fs-theme="ocean" title="Deep Ocean">🌊</button>
+        <button type="button" data-fs-theme="forest" title="Forest Mist">🌿</button>
+        <button type="button" data-fs-theme="dusk" title="Warm Dusk">🌅</button>
+      </div>
+      <button type="button" class="fs-exit-btn" id="fsExitBtn" title="Thoát toàn màn hình (Esc)">✕ Thoát</button>
+    </div>
+  </div>
+  <div class="fs-center">
+    <div class="fs-phase" id="fsPhase">Tập trung</div>
+    <div class="fs-clock" id="fsClock">25:00</div>
+    <div class="fs-progress"><div class="fs-progress-fill" id="fsProgressFill"></div></div>
+    <div class="fs-cycle-dots" id="fsCycleDots"></div>
+    <div class="fs-controls">
+      <button type="button" class="fs-btn-primary" id="fsStartBtn">▶ Bắt đầu</button>
+      <button type="button" class="fs-btn-ghost" id="fsStopBtn">⏹ Kết thúc</button>
+      <button type="button" class="fs-btn-ghost" id="fsSkipBtn">⏭ Bỏ qua</button>
+    </div>
+  </div>
+  <div class="fs-bottom">
+    <div class="fs-ambient-dock" id="fsAmbientDock">
+      <button type="button" data-fs-sound="rain">🌧️ Mưa</button>
+      <button type="button" data-fs-sound="brown">🌊 Ồn nâu</button>
+      <button type="button" data-fs-sound="wind">🍃 Gió</button>
+      <button type="button" data-fs-sound="alpha">🧠 Alpha</button>
+    </div>
+    <div class="fs-quote" id="fsQuote"></div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+<script src="vendor/katex/katex.min.js"></script>
+<script src="app.js"></script>
+<script src="focus.js"></script>
+<script src="focus-plan.js"></script>
+<script src="money.js"></script>
+<script src="enhancements.js"></script>
+<script src="gdrive-sync.js"></script>
+</body>
+</html>

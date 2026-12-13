@@ -1,0 +1,240 @@
+/* ================================================================
+   NÂNG CẤP GIAO DIỆN & TÍNH NĂNG (enhancements.css)
+   ================================================================ */
+
+/* ── Nút Tìm nhanh (Ctrl+K) ở Sidebar ── */
+.cmd-trigger-btn {
+  display: flex; align-items: center; gap: .55rem;
+  margin: .1rem .65rem .35rem; padding: .52rem .75rem;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); color: var(--text-2);
+  font: inherit; font-size: .83rem; cursor: pointer;
+  transition: var(--transition); white-space: nowrap; overflow: hidden;
+}
+.cmd-trigger-btn:hover { background: var(--surface-2); border-color: var(--border-hover); color: var(--text); }
+.cmd-trigger-icon { flex-shrink: 0; font-size: .95rem; }
+.cmd-trigger-label { flex: 1; text-align: left; transition: opacity var(--transition-slow); }
+.cmd-trigger-kbd { font-size: .68rem; padding: 1px 5px; opacity: .8; flex-shrink: 0; transition: opacity var(--transition-slow); }
+.sidebar.collapsed .cmd-trigger-btn { justify-content: center; padding: .52rem 0; }
+.sidebar.collapsed .cmd-trigger-label,
+.sidebar.collapsed .cmd-trigger-kbd { opacity: 0; width: 0; display: none; }
+
+/* ── Command Palette Modal (Ctrl+K) ── */
+.cmd-overlay {
+  position: fixed; inset: 0; z-index: 1500;
+  background: rgba(6, 8, 16, 0.72);
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: min(12vh, 96px) 1rem 1rem;
+  animation: overlayIn .15s ease;
+}
+.cmd-overlay.hidden { display: none; }
+.cmd-box {
+  width: 100%; max-width: 600px;
+  background: var(--surface); border: 1px solid var(--border-hover);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
+  overflow: hidden; display: flex; flex-direction: column;
+  animation: modalIn .14s ease-out;
+}
+.cmd-input-row {
+  display: flex; align-items: center; gap: .75rem;
+  padding: .9rem 1.15rem; border-bottom: 1px solid var(--border);
+}
+.cmd-search-ico { font-size: 1.05rem; opacity: .75; }
+.cmd-input {
+  flex: 1; min-width: 0; background: none; border: none; outline: none;
+  color: var(--text); font: inherit; font-size: 1rem;
+}
+.cmd-input::placeholder { color: var(--text-3); }
+.cmd-list { max-height: min(56vh, 420px); overflow-y: auto; padding: .5rem; }
+.cmd-group {
+  font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--text-3); padding: .55rem .65rem .25rem;
+}
+.cmd-item {
+  width: 100%; display: flex; align-items: center; gap: .75rem;
+  padding: .58rem .75rem; border: none; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text); font: inherit; text-align: left;
+  cursor: pointer; transition: background .12s;
+}
+.cmd-item:hover,
+.cmd-item.selected { background: rgba(124, 111, 247, 0.16); }
+.cmd-item.selected { box-shadow: inset 3px 0 0 var(--primary); }
+.cmd-item-ico { font-size: 1.15rem; flex-shrink: 0; width: 24px; text-align: center; }
+.cmd-item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.cmd-item-main b { font-size: .9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmd-item-main small { font-size: .76rem; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmd-empty { padding: 2rem 1rem; text-align: center; color: var(--text-3); font-size: .9rem; }
+.cmd-footer {
+  display: flex; align-items: center; gap: 1.2rem; flex-wrap: wrap;
+  padding: .6rem 1rem; border-top: 1px solid var(--border);
+  background: var(--surface-2); font-size: .74rem; color: var(--text-3);
+}
+
+/* ── Âm thanh tập trung (Focus + Sidebar mini) ── */
+.ambient-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: .55rem; margin-bottom: .85rem; }
+.ambient-tile {
+  display: flex; align-items: center; gap: .55rem;
+  padding: .65rem .75rem; border-radius: var(--radius-sm);
+  background: var(--surface-2); border: 1px solid var(--border);
+  color: var(--text-2); font: inherit; font-size: .85rem;
+  cursor: pointer; transition: var(--transition); text-align: left;
+}
+.ambient-tile span { font-size: 1.2rem; }
+.ambient-tile b { font-weight: 600; }
+.ambient-tile:hover { border-color: var(--border-hover); color: var(--text); transform: translateY(-1px); }
+.ambient-tile.active {
+  background: rgba(124, 111, 247, 0.16);
+  border-color: var(--primary);
+  color: var(--text);
+  box-shadow: 0 0 0 2px var(--primary-glow);
+}
+.ambient-vol-row { display: flex; align-items: center; gap: .6rem; font-size: .82rem; color: var(--text-2); }
+.ambient-vol-row input[type=range] { flex: 1; accent-color: var(--primary); cursor: pointer; }
+.ambient-vol-val { min-width: 2.6rem; text-align: right; font-variant-numeric: tabular-nums; font-size: .78rem; color: var(--text-3); }
+
+.ambient-mini {
+  display: flex; align-items: center; gap: .5rem; padding: .48rem .7rem;
+  background: rgba(16, 217, 160, 0.12); border: 1px solid rgba(16, 217, 160, 0.32);
+  border-radius: var(--radius-sm); cursor: pointer; overflow: hidden; white-space: nowrap; user-select: none;
+}
+.ambient-mini:hover { background: rgba(16, 217, 160, 0.2); }
+.ambient-mini-icon { font-size: 1rem; flex-shrink: 0; }
+.ambient-mini-label { flex: 1; font-size: .8rem; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.ambient-mini-stop {
+  flex-shrink: 0; width: 24px; height: 24px; display: grid; place-items: center;
+  border-radius: 6px; background: var(--surface-2); font-size: .72rem;
+}
+.ambient-mini-stop:hover { background: var(--danger); color: #fff; }
+.sidebar.collapsed .ambient-mini { padding: .48rem 0; justify-content: center; }
+.sidebar.collapsed .ambient-mini-label,
+.sidebar.collapsed .ambient-mini-stop { display: none; }
+
+/* ── Đánh dấu sao thẻ & Chế độ Tập trung (Zen) ── */
+.star-card.starred,
+#studyStarCardBtn.starred {
+  color: var(--accent-yellow);
+  border-color: rgba(255, 217, 61, 0.45);
+  background: rgba(255, 217, 61, 0.12);
+}
+#studyZenBtn.active,
+#cardStarFilterBtn.active,
+#pinNoteBtn.active {
+  background: rgba(124, 111, 247, 0.18);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+body.study-zen .sidebar,
+body.study-zen .mobile-menu-btn { display: none !important; }
+body.study-zen .main-content { margin-left: 0 !important; padding-top: 1.75rem; }
+body.study-zen #view-study { max-width: 920px; }
+body.study-zen .flashcard-scene { max-width: 700px; }
+
+/* ── Home KPI bấm nhanh & dấu ưu tiên ── */
+.stat-card[data-home-goto] { cursor: pointer; }
+.home-prio-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.home-prio-dot.p-high { background: var(--danger); }
+.home-prio-dot.p-med { background: var(--accent-orange); }
+.home-prio-dot.p-low { background: var(--accent-blue); }
+.home-due-tag {
+  font-size: .69rem !important; font-weight: 700; padding: 1px 6px !important;
+  border-radius: 99px; flex-shrink: 0; background: var(--surface-2) !important; color: var(--text-2) !important;
+}
+.home-due-tag.overdue { background: rgba(255,100,115,.16) !important; color: var(--danger) !important; }
+.home-due-tag.today { background: rgba(255,153,80,.18) !important; color: var(--accent-orange) !important; }
+.home-due-tag.soon { background: rgba(124,111,247,.16) !important; color: var(--primary) !important; }
+.home-daily-tag {
+  font-size: .69rem !important; font-weight: 700; padding: 1px 6px !important;
+  border-radius: 99px; flex-shrink: 0;
+  background: rgba(16,217,160,.16) !important; color: var(--accent-green) !important;
+}
+
+/* ── Thư viện: Tìm & Sắp xếp Deck ── */
+.deck-toolbar-controls { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.deck-sort-select { width: auto; min-width: 155px; padding: .45rem .65rem; font-size: .84rem; cursor: pointer; }
+
+/* ── Cài đặt: Theme & Accent Color Swatches ── */
+.theme-seg {
+  display: inline-flex; gap: .25rem; padding: .25rem;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.theme-seg button {
+  border: none; background: none; color: var(--text-2);
+  padding: .38rem .75rem; border-radius: 7px; font: inherit; font-size: .82rem; font-weight: 500;
+  cursor: pointer; transition: var(--transition);
+}
+.theme-seg button.active { background: var(--primary); color: #fff; font-weight: 600; }
+
+.accent-swatches { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+.accent-swatch {
+  width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent;
+  background: var(--sw); cursor: pointer; transition: transform .15s, box-shadow .15s;
+}
+.accent-swatch:hover { transform: scale(1.12); }
+.accent-swatch.active {
+  border-color: var(--text);
+  transform: scale(1.15);
+  box-shadow: 0 0 0 3px var(--primary-glow);
+}
+
+/* ── Bảng phím tắt toàn cục (?) ── */
+.shortcuts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem; }
+.shortcuts-col h3 { font-size: .92rem; font-weight: 700; color: var(--primary); margin: .25rem 0 .65rem; }
+.shortcuts-col h3:not(:first-child) { margin-top: 1.25rem; }
+.shortcuts-col dl { display: grid; grid-template-columns: auto 1fr; gap: .45rem .85rem; align-items: center; font-size: .85rem; }
+.shortcuts-col dt { white-space: nowrap; color: var(--text); }
+.shortcuts-col dd { color: var(--text-2); margin: 0; }
+
+/* ── Google Drive Sync & Android Tablet PWA ── */
+.cloud-sync-pill {
+  width: 100%; display: flex; align-items: center; gap: .5rem;
+  padding: .48rem .75rem; margin-bottom: .5rem; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2);
+  font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer;
+  transition: var(--transition); text-align: left;
+}
+.cloud-sync-pill:hover { border-color: var(--primary); color: var(--text); }
+.cloud-sync-pill.hidden { display: none; }
+.cloud-sync-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--text-3); }
+.cloud-sync-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.gdrive-card {
+  display: flex; flex-direction: column; gap: .75rem;
+  padding: 1rem; border-radius: var(--radius);
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.gdrive-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.gdrive-actions { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.gdrive-status {
+  font-size: .78rem; font-weight: 700; padding: .24rem .65rem; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border); color: var(--text-2);
+}
+.gdrive-status.ok { background: rgba(16,217,160,.14); border-color: rgba(16,217,160,.35); color: var(--accent-green); }
+.gdrive-status.syncing { background: rgba(124,111,247,.16); border-color: rgba(124,111,247,.35); color: var(--primary); }
+.gdrive-status.warn { background: rgba(255,153,80,.16); border-color: rgba(255,153,80,.35); color: var(--accent-orange); }
+.gdrive-status.error { background: rgba(255,91,107,.16); border-color: rgba(255,91,107,.35); color: var(--danger); }
+.gdrive-info { font-size: .82rem; color: var(--text-2); line-height: 1.45; }
+.gdrive-row { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.gdrive-row .form-input { flex: 1; min-width: 220px; }
+.gdrive-pwa-row {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
+  padding: .65rem .8rem; border-radius: var(--radius-sm);
+  background: rgba(124,111,247,.12); border: 1px solid rgba(124,111,247,.3);
+  font-size: .82rem; color: var(--text);
+}
+.gdrive-pwa-row.hidden { display: none; }
+.gdrive-guide { margin-top: .15rem; background: var(--surface); }
+.gdrive-guide a { color: var(--primary); font-weight: 600; }
+
+/* Tối ưu cảm ứng & màn hình tablet Android (PWA standalone) */
+@media all and (display-mode: standalone) {
+  body {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+@media (pointer: coarse) {
+  .cmd-trigger-kbd { display: none; }
+  .nav-item, .btn, .gdrive-actions .btn { min-height: 40px; }
+  .rating-btn { min-height: 58px; }
+  .mobile-menu-btn { width: 44px; height: 44px; }
+}

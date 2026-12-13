@@ -1,0 +1,25 @@
+{
+  "name": "MemoFlash – Học thông minh",
+  "short_name": "MemoFlash",
+  "description": "Flashcard Spaced Repetition, Ghi chú học tập, Pomodoro & Quản lý chi tiêu — đồng bộ PC và máy tính bảng.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#090b12",
+  "theme_color": "#7c6ff7",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
