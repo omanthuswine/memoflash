@@ -20,6 +20,7 @@
   const DATA_FILENAME = 'memoflash_data.json';
   const CONFLICT_BACKUP_NAME = 'memoflash_conflict_backup.json';
   const DEFAULT_WEB_URL = 'https://omanthuswine.github.io/memoflash/';
+  const DEFAULT_CLIENT_ID = '571742695494-esimpffld3k7t0j1510bj8sieqqr0rgb.apps.googleusercontent.com';
 
   let statusState = 'idle'; // idle | ok | syncing | expired | conflict | offline | error
   let statusDetail = '';
@@ -48,7 +49,7 @@
     if (!obj) { lsDel(LS_TOKEN); return; }
     lsSet(LS_TOKEN, JSON.stringify(obj));
   }
-  function getClientId() { return lsGet(LS_CLIENT_ID, '').trim(); }
+  function getClientId() { return (lsGet(LS_CLIENT_ID, '') || DEFAULT_CLIENT_ID).trim(); }
   function getLastSynced() { return Number(lsGet(LS_LAST_SYNCED, '0')) || 0; }
   function setLastSynced(ts) { lsSet(LS_LAST_SYNCED, String(Number(ts) || 0)); }
 
