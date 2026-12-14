@@ -169,7 +169,7 @@ function migrateDB(d) {
     if (!c.againCount) c.againCount = 0;
     if (c.hasAudio === undefined) c.hasAudio = true;
   });
-  // Migrate notes SR fields
+  // Migrate notes SR fields & ink/tags fields
   d.notes.forEach(n => {
     if (n.state === undefined) n.state = 'new';
     if (!n.repetitions) n.repetitions = 0;
@@ -177,6 +177,11 @@ function migrateDB(d) {
     if (!n.easeFactor) n.easeFactor = 2.5;
     if (n.dueDate === undefined) n.dueDate = null;
     if (!n.totalReviews) n.totalReviews = 0;
+    if (!Array.isArray(n.tags)) n.tags = [];
+    if (!Array.isArray(n.inkPages)) n.inkPages = [];
+    if (!n.ink || typeof n.ink !== 'object') n.ink = { strokes: [], texts: [], minHeight: 0 };
+    if (!Array.isArray(n.ink.strokes)) n.ink.strokes = [];
+    if (!Array.isArray(n.ink.texts)) n.ink.texts = [];
   });
   return d;
 }
@@ -2048,6 +2053,29 @@ function getDescendantFolderIds(folderId, seen = new Set()) {
   return ids;
 }
 
+// Tách thư mục Thư viện (Deck) và thư mục Ghi chú (Note): thư mục chỉ chứa ghi chú không hiện ở Thư viện và ngược lại
+function folderContentCounts(folderId) {
+  const ids = new Set(getDescendantFolderIds(folderId));
+  return {
+    decks: db.decks.filter(d => ids.has(d.folderId)).length,
+    notes: db.notes.filter(n => ids.has(n.folderId)).length,
+  };
+}
+function isDeckFolder(folder) {
+  if (!folder) return false;
+  const { decks, notes } = folderContentCounts(folder.id);
+  if (folder.scope === 'deck') return true;
+  if (folder.scope === 'note') return decks > 0;
+  return decks > 0 || notes === 0;
+}
+function isNoteFolder(folder) {
+  if (!folder) return false;
+  const { decks, notes } = folderContentCounts(folder.id);
+  if (folder.scope === 'note') return true;
+  if (folder.scope === 'deck') return notes > 0;
+  return notes > 0 || decks === 0;
+}
+
 function getDecksInView(folderId) {
   if (folderId === '__all__') return db.decks;
   if (folderId === '__none__') return db.decks.filter(d => !d.folderId);
@@ -2081,6 +2109,11 @@ function renderFolderTree() {
   const tree = document.getElementById('folderTree');
   tree.innerHTML = '';
 
+  if (selectedFolderId !== '__all__' && selectedFolderId !== '__none__') {
+    const selFolder = db.folders.find(f => f.id === selectedFolderId);
+    if (!selFolder || !isDeckFolder(selFolder)) selectedFolderId = '__all__';
+  }
+
   // "All" entry
   const allEl = makeFolderTreeItem({
     id: '__all__', emoji: '📚', name: 'Tất cả',
@@ -2088,8 +2121,8 @@ function renderFolderTree() {
   });
   tree.appendChild(allEl);
 
-  // Root folders
-  const rootFolders = db.folders.filter(f => !f.parentId);
+  // Root folders (chỉ hiện thư mục của Thư viện / Deck)
+  const rootFolders = db.folders.filter(f => !f.parentId && isDeckFolder(f));
   if (rootFolders.length > 0) {
     const div = document.createElement('div');
     div.className = 'folder-tree-divider'; tree.appendChild(div);
@@ -2110,8 +2143,8 @@ function renderFolderTree() {
 }
 
 function renderFolderTreeNode(folder, depth = 0) {
-  const children = db.folders.filter(f => f.parentId === folder.id);
-  const decks = db.decks.filter(d => d.folderId === folder.id);
+  const children = db.folders.filter(f => f.parentId === folder.id && isDeckFolder(f));
+  const totalDecks = folderContentCounts(folder.id).decks;
 
   const wrapper = document.createElement('div');
   wrapper.className = 'folder-tree-item';
@@ -2135,24 +2168,18 @@ function renderFolderTreeNode(folder, depth = 0) {
 
   const count = document.createElement('span');
   count.className = 'folder-item-count';
-  count.textContent = decks.length > 0 ? decks.length : '';
-  // Thư mục dùng chung cho deck và ghi chú: thư mục chỉ chứa ghi chú thì ghi rõ, khỏi tưởng là thư mục rỗng
-  const noteCount = decks.length ? 0 : db.notes.filter(n => n.folderId === folder.id).length;
-  if (noteCount) {
-    count.textContent = `📝${noteCount}`;
-    count.title = `Thư mục này chứa ${noteCount} ghi chú (xem ở mục Ghi chú)`;
-  }
+  count.textContent = totalDecks > 0 ? totalDecks : '';
 
   const actions = document.createElement('div');
   actions.className = 'folder-item-actions';
 
   const addSubBtn = document.createElement('button');
   addSubBtn.textContent = '+'; addSubBtn.title = 'Thêm thư mục con';
-  addSubBtn.addEventListener('click', e => { e.stopPropagation(); openFolderModal(null, folder.id); });
+  addSubBtn.addEventListener('click', e => { e.stopPropagation(); openFolderModal(null, folder.id, 'deck'); });
 
   const editBtn = document.createElement('button');
   editBtn.textContent = '✏️'; editBtn.title = 'Sửa';
-  editBtn.addEventListener('click', e => { e.stopPropagation(); openFolderModal(folder.id); });
+  editBtn.addEventListener('click', e => { e.stopPropagation(); openFolderModal(folder.id, null, 'deck'); });
 
   const delBtn = document.createElement('button');
   delBtn.textContent = '🗑️'; delBtn.title = 'Xóa'; delBtn.className = 'del';
@@ -2316,11 +2343,13 @@ let editingFolderId = null;
 let folderSelectedColor = '#6C63FF';
 let folderSelectedEmoji = '📁';
 let folderPresetParentId = null;
+let folderModalScope = 'deck';
 
-function openFolderModal(folderId = null, presetParentId = null) {
+function openFolderModal(folderId = null, presetParentId = null, scope = null) {
   editingFolderId = folderId;
   folderPresetParentId = presetParentId;
   const folder = folderId ? db.folders.find(f => f.id === folderId) : null;
+  folderModalScope = scope || folder?.scope || (currentView === 'notes' ? 'note' : 'deck');
 
   document.getElementById('folderModalTitle').textContent = folder ? 'Sửa thư mục' : 'Tạo thư mục mới';
   document.getElementById('folderModalSave').textContent = folder ? 'Lưu' : 'Tạo thư mục';
@@ -2335,7 +2364,10 @@ function openFolderModal(folderId = null, presetParentId = null) {
   const select = document.getElementById('folderParentSelect');
   select.innerHTML = '<option value="">— Gốc —</option>';
   const blocked = new Set(folderId ? getDescendantFolderIds(folderId) : []);
-  db.folders.filter(f => !blocked.has(f.id)).forEach(f => {
+  db.folders.filter(f => !blocked.has(f.id) && (
+    f.id === folder?.parentId || f.id === presetParentId ||
+    (folderModalScope === 'note' ? isNoteFolder(f) : isDeckFolder(f))
+  )).forEach(f => {
     const opt = document.createElement('option');
     opt.value = f.id; opt.textContent = `${f.emoji || '📁'} ${f.name}`;
     if (folder?.parentId === f.id || presetParentId === f.id) opt.selected = true;
@@ -2357,20 +2389,26 @@ function saveFolder() {
 
   if (editingFolderId) {
     const folder = db.folders.find(f => f.id === editingFolderId);
-    if (folder) { Object.assign(folder, { name, parentId, color: folderSelectedColor, emoji: folderSelectedEmoji }); }
+    if (folder) {
+      Object.assign(folder, {
+        name, parentId, color: folderSelectedColor, emoji: folderSelectedEmoji,
+        scope: folder.scope || folderModalScope,
+      });
+    }
     showToast('Đã cập nhật thư mục', 'success');
   } else {
-    db.folders.push({ id: uid(), name, parentId, color: folderSelectedColor, emoji: folderSelectedEmoji, createdAt: new Date().toISOString() });
+    db.folders.push({ id: uid(), name, parentId, scope: folderModalScope, color: folderSelectedColor, emoji: folderSelectedEmoji, createdAt: new Date().toISOString() });
     showToast('Đã tạo thư mục!', 'success');
   }
 
   saveDB(); closeModal('folderModal'); renderDecks();
+  if (currentView === 'notes') renderNotesView();
 }
 
 document.getElementById('folderModalSave').addEventListener('click', saveFolder);
 document.getElementById('folderModalCancel').addEventListener('click', () => closeModal('folderModal'));
 document.getElementById('folderModalClose').addEventListener('click', () => closeModal('folderModal'));
-document.getElementById('createFolderBtn').addEventListener('click', () => openFolderModal());
+document.getElementById('createFolderBtn').addEventListener('click', () => openFolderModal(null, null, 'deck'));
 document.getElementById('folderNameInput').addEventListener('keydown', e => { if (e.key === 'Enter') saveFolder(); });
 
 document.getElementById('folderColorPicker').addEventListener('click', e => {
@@ -2414,10 +2452,10 @@ function openDeckModal(deckId = null) {
   updatePickerSelection('deckColorPicker', deckSelectedColor, 'color');
   updatePickerSelection('deckEmojiPicker', deckSelectedEmoji, 'emoji');
 
-  // Populate folder select
+  // Populate folder select (chỉ thư mục của Thư viện / Deck)
   const sel = document.getElementById('deckFolderSelect');
   sel.innerHTML = '<option value="">— Không có thư mục —</option>';
-  db.folders.forEach(f => {
+  db.folders.filter(f => isDeckFolder(f) || deck?.folderId === f.id).forEach(f => {
     const opt = document.createElement('option');
     opt.value = f.id; opt.textContent = `${f.emoji || '📁'} ${f.name}`;
     if (deck?.folderId === f.id) opt.selected = true;
@@ -4420,16 +4458,23 @@ function warnLostImages(noteId, previousContent, lost) {
   }, { ms: 20000, label: '↩ Lấy lại ảnh', done: 'Đã lấy lại ảnh' });
 }
 
-function createNote() {
+function createNote(rawOpts = {}) {
+  const opts = (rawOpts && typeof rawOpts === 'object' && !('target' in rawOpts)) ? rawOpts : {};
   // Lưu ngay ghi chú đang soạn – nếu không, những gì vừa gõ trong ~1 giây cuối sẽ mất
   clearTimeout(noteAutoSaveTimer);
   saveActiveNote();
+  const folderId = opts.folderId !== undefined ? opts.folderId : (window.notesOrgApi?.getActiveFolderId?.() || '');
   const note = {
     id: uid(),
-    title: 'Ghi chú mới',
-    content: '',
-    folderId: '',
-    paperTheme: 'modern',
+    title: opts.title || 'Ghi chú mới',
+    content: opts.content || '',
+    folderId,
+    tags: Array.isArray(opts.tags) ? [...opts.tags] : [],
+    defaultMode: opts.defaultMode || 'text',
+    inkPages: Array.isArray(opts.inkPages) ? opts.inkPages : [],
+    ink: opts.ink || { strokes: [], texts: [], minHeight: 0 },
+    paperTheme: opts.paperTheme || 'modern',
+    paperPattern: opts.paperPattern || 'none',
     fontFamily: 'inter',
     fontSize: '16',
     pageWidth: 'standard',
@@ -4452,6 +4497,7 @@ function createNote() {
     const ti = document.getElementById('noteTitleInput');
     if (ti) { ti.focus(); ti.select(); }
   }, 50);
+  return note;
 }
 
 function deleteNote(noteId) {
@@ -4503,7 +4549,9 @@ function getNotePreviewText(note) {
 }
 
 function noteHasContent(note) {
-  return !!getNoteFullText(note).trim() || !!note?.content?.includes('<img');
+  const hasUnifiedInk = Boolean(note?.ink && ((note.ink.strokes?.length || 0) > 0 || (note.ink.texts?.length || 0) > 0));
+  const hasInkPages = Array.isArray(note?.inkPages) && note.inkPages.some(p => (p.strokes?.length || 0) > 0 || (p.texts?.length || 0) > 0);
+  return hasUnifiedInk || hasInkPages || !!getNoteFullText(note).trim() || !!note?.content?.includes('<img');
 }
 
 function formatNoteDate(iso) {
@@ -4519,6 +4567,7 @@ function formatNoteDate(iso) {
 }
 
 function renderNotesView() {
+  window.notesOrgApi?.renderSidebar?.();
   renderNotesList();
   renderNoteEditor();
   populateNoteFolderOptions();
@@ -4549,12 +4598,15 @@ document.getElementById('toggleNoteToolbarsBtn')?.addEventListener('click', () =
 });
 
 function populateNoteFolderOptions() {
-  // Folder filter dropdown in sidebar
+  const activeNote = activeNoteId ? db.notes.find(n => n.id === activeNoteId) : null;
+  const activeNoteFolderId = activeNote?.folderId || '';
+
+  // Folder filter dropdown in sidebar (chỉ thư mục của Ghi chú)
   const filterSel = document.getElementById('notesFolderFilter');
   if (filterSel) {
     const currentFilter = filterSel.value;
     filterSel.innerHTML = '<option value="__all__">📁 Tất cả</option><option value="__none__">📄 Chưa phân loại</option>';
-    db.folders.forEach(f => {
+    db.folders.filter(f => isNoteFolder(f)).forEach(f => {
       filterSel.innerHTML += `<option value="${escHtml(f.id)}">${escHtml(f.name)}</option>`;
     });
     filterSel.value = currentFilter || '__all__';
@@ -4566,19 +4618,19 @@ function populateNoteFolderOptions() {
   const editorSel = document.getElementById('noteFolderSelect');
   if (editorSel) {
     editorSel.innerHTML = '<option value="">📁 Chưa phân loại</option>';
-    db.folders.forEach(f => {
+    db.folders.filter(f => isNoteFolder(f) || f.id === activeNoteFolderId).forEach(f => {
       editorSel.innerHTML += `<option value="${escHtml(f.id)}">${escHtml(f.name)}</option>`;
     });
 
-    // Restore active note's folder
-    if (activeNoteId) {
-      const note = db.notes.find(n => n.id === activeNoteId);
-      if (note) editorSel.value = note.folderId || '';
-    }
+    if (activeNote) editorSel.value = activeNoteFolderId;
   }
 }
 
 function renderNotesList() {
+  if (window.notesOrgApi?.renderList) {
+    window.notesOrgApi.renderList();
+    return;
+  }
   const container = document.getElementById('notesList');
   if (!container) return;
   const searchInput = document.getElementById('notesSearchInput');
@@ -4643,14 +4695,17 @@ function applyNoteStyling(note) {
   if (!sheet) return;
   let paper = note.paperTheme || 'modern';
   if (paper === 'lined' || paper === 'grid') paper = 'modern';
+  const pattern = note.paperPattern || 'none';
   const width = note.pageWidth || 'standard';
   const font = note.fontFamily || 'inter';
   const size = note.fontSize || '16';
 
-  sheet.className = `note-paper-sheet paper-${paper} width-${width} font-${font} size-${size}`;
+  sheet.className = `note-paper-sheet paper-${paper} pattern-${pattern} width-${width} font-${font} size-${size}`;
 
   const paperSel = document.getElementById('notePaperThemeSelect');
   if (paperSel) paperSel.value = paper;
+  const patternSel = document.getElementById('notePaperPatternSelect');
+  if (patternSel) patternSel.value = pattern;
   const fontSel = document.getElementById('noteFontFamilySelect');
   if (fontSel) fontSel.value = font;
   const sizeSel = document.getElementById('noteFontSizeSelect');
@@ -4700,6 +4755,7 @@ function updateNoteStats() {
   // Update floating page counter
   lastNotePageCount = pages;
   updatePageCounter(pages);
+  window.notesOrgApi?.updateOutline?.();
 }
 
 // Floating page counter badge
@@ -4855,6 +4911,8 @@ function renderNoteEditor() {
     pinBtn.classList.toggle('active', !!note.pinned);
     pinBtn.textContent = note.pinned ? '📌 Đã ghim' : '📌 Ghim';
   }
+  window.notesOrgApi?.onNoteOpened?.(note);
+  window.notesInkApi?.onNoteOpened?.(note);
 }
 
 window.memoOpenNote = id => {
@@ -4863,6 +4921,37 @@ window.memoOpenNote = id => {
   activeNoteId = id;
   navigateTo('notes');
   renderNotesView();
+};
+
+window.notesCoreBridge = {
+  getActiveNoteId: () => activeNoteId,
+  setActiveNoteId: id => { activeNoteId = id; },
+  getActiveNote: () => db.notes.find(n => n.id === activeNoteId) || null,
+  createNote,
+  saveActiveNote,
+  renderNotesView,
+  renderNotesList,
+  renderNoteEditor,
+  updateNoteSrUI,
+  getDescendantFolderIds,
+  isDeckFolder,
+  isNoteFolder,
+  openFolderModal,
+  isNoteDue,
+  getNoteFullText,
+  getNotePreviewText,
+  noteHasContent,
+  formatNoteDate,
+  storeNoteImages,
+  noteImageCache,
+  loadMissingNoteImages,
+  hydrateNoteImages,
+  schedulePaginate: typeof schedulePaginate === 'function' ? schedulePaginate : (() => {}),
+  setNotePageZoom: typeof setNotePageZoom === 'function' ? setNotePageZoom : (() => {}),
+  triggerNoteAutoSave: typeof triggerNoteAutoSave === 'function' ? triggerNoteAutoSave : (() => {}),
+  setupNoteImages: typeof setupNoteImages === 'function' ? setupNoteImages : (() => {}),
+  lightCleanPastedHtml: typeof lightCleanPastedHtml === 'function' ? lightCleanPastedHtml : (s => s),
+  compressImageDataUrl: typeof compressImageDataUrl === 'function' ? compressImageDataUrl : null,
 };
 
 document.getElementById('pinNoteBtn')?.addEventListener('click', () => {
@@ -4931,6 +5020,7 @@ function saveActiveNote() {
   const contentEl = document.getElementById('noteContent');
   const folderEl = document.getElementById('noteFolderSelect');
   const paperEl = document.getElementById('notePaperThemeSelect');
+  const patternEl = document.getElementById('notePaperPatternSelect');
   const widthEl = document.getElementById('notePageWidthSelect');
   const fontEl = document.getElementById('noteFontFamilySelect');
   const sizeEl = document.getElementById('noteFontSizeSelect');
@@ -4955,6 +5045,7 @@ function saveActiveNote() {
   // Không dùng "||" – giá trị '' (Chưa phân loại) là hợp lệ; trước đây không chuyển ghi chú ra khỏi thư mục được
   const folderId = folderEl ? folderEl.value : (note.folderId || '');
   const paperTheme = paperEl?.value || note.paperTheme || 'modern';
+  const paperPattern = patternEl?.value || note.paperPattern || 'none';
   const pageWidth = widthEl?.value || note.pageWidth || 'standard';
   const fontFamily = fontEl?.value || note.fontFamily || 'inter';
   const fontSize = sizeEl?.value || note.fontSize || '16';
@@ -4966,6 +5057,7 @@ function saveActiveNote() {
       note.content === content &&
       note.folderId === folderId &&
       note.paperTheme === paperTheme &&
+      (note.paperPattern || 'none') === paperPattern &&
       note.pageWidth === pageWidth &&
       note.fontFamily === fontFamily &&
       note.fontSize === fontSize) {
@@ -4984,6 +5076,7 @@ function saveActiveNote() {
   note.content = content;
   note.folderId = folderId;
   note.paperTheme = paperTheme;
+  note.paperPattern = paperPattern;
   note.pageWidth = pageWidth;
   note.fontFamily = fontFamily;
   note.fontSize = fontSize;
@@ -5046,6 +5139,7 @@ function setNotePageZoom(percent, save = true) {
   if (selectedNoteImg) {
     updateSelectedImageOverlay();
   }
+  window.notesInkApi?.syncCanvasSize?.();
 
   if (save && db && db.settings) {
     db.settings.noteZoom = percent;
@@ -5172,9 +5266,11 @@ function paginateNote() {
   if (!isNotePaged()) {
     clearPagePushes(content);
     sheet.classList.remove('paged');
-    sheet.style.minHeight = '';
+    const inkH = window.notesInkApi?.getInkBottomPx?.() || 0;
+    sheet.style.minHeight = inkH ? `${Math.ceil(inkH)}px` : '';
     layer.innerHTML = '';
     notePagination = { count: 0, pitch: 0, zoom: 1, key: '' };
+    window.notesInkApi?.syncCanvasSize?.();
     return;
   }
   // Trang ghi chú đang ẩn → không đo được, để lần hiện ra sau
@@ -5248,7 +5344,7 @@ function paginateNote() {
   }
 
   content.style.minHeight = '';
-  const contentBottom = yOf(content).bottom;
+  const contentBottom = Math.max(yOf(content).bottom, window.notesInkApi?.getInkBottomPx?.() || 0);
   const count = Math.max(1, Math.floor(Math.max(0, contentBottom - 1) / pitch) + 1);
   sheet.style.minHeight = `${count * pitch - PAGE_GAP}px`;
   const key = `${count}|${H}`;
@@ -5261,6 +5357,7 @@ function paginateNote() {
   // Ghi nhớ kích thước sau khi chia: thay đổi kích thước do CHÍNH lần chia này gây ra không kích hoạt chia lại
   paginatedSize = `${content.offsetHeight}|${sheet.offsetWidth}`;
   updateNoteStats();
+  window.notesInkApi?.syncCanvasSize?.();
 }
 
 let paginatedSize = '';
@@ -5863,6 +5960,7 @@ document.addEventListener('click', e => {
 // (Trước đây sửa thẳng vào ghi chú → saveActiveNote thấy "không có gì thay đổi" nên không bao giờ lưu xuống)
 [
   ['notePaperThemeSelect', 'paperTheme'],
+  ['notePaperPatternSelect', 'paperPattern'],
   ['notePageWidthSelect', 'pageWidth'],
   ['noteFontFamilySelect', 'fontFamily'],
   ['noteFontSizeSelect', 'fontSize'],
@@ -5874,6 +5972,7 @@ document.addEventListener('click', e => {
     applyNoteStyling({
       ...note,
       paperTheme: document.getElementById('notePaperThemeSelect').value,
+      paperPattern: document.getElementById('notePaperPatternSelect')?.value || note.paperPattern || 'none',
       pageWidth: document.getElementById('notePageWidthSelect').value,
       fontFamily: document.getElementById('noteFontFamilySelect').value,
       fontSize: document.getElementById('noteFontSizeSelect').value,

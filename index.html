@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="focus.css" />
   <link rel="stylesheet" href="money.css" />
   <link rel="stylesheet" href="enhancements.css" />
+  <link rel="stylesheet" href="notes-pro.css" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
 </head>
 <body>
@@ -443,6 +444,16 @@
         <button class="btn btn-ghost" id="toggleNoteFullscreenBtn" title="Chế độ toàn màn hình Focus (phóng to cực đã mắt)">
           <span id="fullscreenBtnIcon">⛶</span> <span id="fullscreenBtnText">Toàn màn hình</span>
         </button>
+        <div class="note-template-wrap">
+          <button type="button" class="btn btn-ghost" id="noteTemplateBtn" title="Tạo nhanh từ mẫu khoa học">📋 Mẫu ▾</button>
+          <div class="note-template-menu hidden" id="noteTemplateMenu">
+            <button type="button" data-tpl="ink">✍️ Sổ viết tay mới (Tablet/Bút)</button>
+            <button type="button" data-tpl="cornell">📐 Cornell Notes (2 cột + Tóm tắt)</button>
+            <button type="button" data-tpl="lecture">📚 Tóm tắt bài giảng</button>
+            <button type="button" data-tpl="weekly">🗓️ Tổng kết tuần</button>
+            <button type="button" data-tpl="blank">📝 Ghi chú văn bản trống</button>
+          </div>
+        </div>
         <button class="btn btn-primary" id="createNoteBtn">+ Tạo ghi chú</button>
       </div>
     </div>
@@ -450,10 +461,25 @@
       <!-- Notes sidebar list -->
       <div class="notes-sidebar" id="notesSidebar">
         <div class="notes-sidebar-header">
-          <div class="notes-search">
-            <input type="text" class="form-input" id="notesSearchInput" placeholder="🔍 Tìm kiếm ghi chú..." />
+          <div class="notes-search-sort">
+            <div class="notes-search">
+              <input type="text" class="form-input" id="notesSearchInput" placeholder="🔍 Tìm tên, nội dung, #tag..." />
+            </div>
+            <select class="form-input notes-sort-select" id="notesSortSelect" title="Sắp xếp danh sách ghi chú">
+              <option value="updated">🕒 Mới sửa</option>
+              <option value="created">✨ Mới tạo</option>
+              <option value="title">🔤 Tên A→Z</option>
+              <option value="due">🔥 Cần ôn</option>
+            </select>
           </div>
-          <div class="notes-folder-select">
+          <div class="notes-smart-nav" id="notesSmartNav"></div>
+          <div class="notes-exp-bar">
+            <button type="button" class="btn btn-ghost btn-xs" id="notesAddFolderBtn" title="Tạo thư mục mới">＋📁 Thư mục</button>
+            <button type="button" class="btn btn-ghost btn-xs" id="notesQuickNewBtn" title="Tạo ghi chú mới trong thư mục đang chọn">＋📝 Ghi chú</button>
+            <button type="button" class="btn btn-ghost btn-xs" id="notesExpandAllBtn" title="Mở rộng / Thu gọn tất cả thư mục">⊞</button>
+          </div>
+          <div class="notes-tag-cloud hidden" id="notesTagCloud"></div>
+          <div class="notes-folder-select hidden">
             <select class="form-input" id="notesFolderFilter">
               <option value="__all__">📁 Tất cả</option>
               <option value="__none__">📄 Chưa phân loại</option>
@@ -472,6 +498,15 @@
         <div class="note-editor hidden" id="noteEditor">
           <!-- Editor Header -->
           <div class="note-editor-header">
+            <div class="note-crumb-row">
+              <div class="note-breadcrumb" id="noteBreadcrumb"></div>
+              <div class="note-mode-switch" id="noteModeSwitch" role="tablist" aria-label="Chế độ ghi chú">
+                <button type="button" class="mode-tab active" id="noteModeTextBtn">📝 Gõ chữ</button>
+                <button type="button" class="mode-tab" id="noteModeInkBtn">✍️ Viết tay</button>
+              </div>
+              <button type="button" class="btn btn-ghost btn-xs active" id="noteInkVisBtn" title="Ẩn / Hiện lớp nét viết tay trên trang">👁️ Nét viết</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="noteOutlineBtn" title="Mục lục đề mục H1–H3">📑 Mục lục</button>
+            </div>
             <div class="note-title-row">
               <input type="text" class="note-title-input" id="noteTitleInput" placeholder="Tiêu đề ghi chú..." />
               <div class="note-header-quick-actions">
@@ -498,6 +533,21 @@
               </div>
               <span class="note-save-status" id="noteSaveStatus">✅ Đã lưu</span>
             </div>
+            <div class="note-tags-bar" id="noteTagsBar">
+              <span class="note-tags-lbl">🏷️</span>
+              <div class="note-tags-list" id="noteTagsList"></div>
+              <input type="text" class="note-tag-input" id="noteTagInput" list="noteTagDatalist" placeholder="+ Thêm #tag rồi Enter..." maxlength="32" />
+              <datalist id="noteTagDatalist"></datalist>
+            </div>
+          </div>
+
+          <!-- Mục lục tự động (H1-H3) -->
+          <div class="note-outline-panel hidden" id="noteOutlinePanel">
+            <div class="note-outline-head">
+              <span>📑 Mục lục ghi chú</span>
+              <button type="button" class="btn btn-ghost btn-xs" id="noteOutlineCloseBtn">✕</button>
+            </div>
+            <div class="note-outline-list" id="noteOutlineList"></div>
           </div>
 
           <!-- Note Toolbar -->
@@ -609,7 +659,7 @@
 
             <!-- Row 2: Collapsible Customization Drawer -->
             <div class="toolbar-secondary-row hidden" id="noteSecondaryToolbar">
-              <!-- Paper Theme Selector (Clean 4 options, removed lined/grid per user request) -->
+              <!-- Paper Theme & Pattern Selector (shared for typing & handwriting) -->
               <div class="toolbar-group">
                 <span class="toolbar-label">Giấy:</span>
                 <select class="toolbar-select" id="notePaperThemeSelect" title="Chọn màu sắc trang giấy">
@@ -617,6 +667,13 @@
                   <option value="sepia">📜 Ngà ấm</option>
                   <option value="mint">🌿 Xanh dịu mắt</option>
                   <option value="dark">🌙 Bảng đen</option>
+                </select>
+                <select class="toolbar-select" id="notePaperPatternSelect" title="Dòng kẻ / Ô vuông cho cả gõ chữ lẫn viết tay">
+                  <option value="none">Trơn</option>
+                  <option value="lined">📝 Dòng kẻ</option>
+                  <option value="grid">📐 Ô vuông</option>
+                  <option value="dot">⠿ Chấm bi</option>
+                  <option value="cornell">📓 Cornell</option>
                 </select>
               </div>
               <span class="toolbar-sep"></span>
@@ -663,10 +720,66 @@
             </div>
           </div>
 
-          <!-- Note Paper Container & Content -->
+          <!-- Unified Ink Toolbar (chỉ hiện khi bật ✍️ Viết tay, nằm ngay trên cùng tờ giấy) -->
+          <div class="ink-toolbar" id="inkToolbar">
+            <div class="ink-fav-pens" id="inkFavPens" title="Bút nhanh (nhấp đúp để lưu bút hiện tại)"></div>
+            <div class="ink-tool-group">
+              <button type="button" class="ink-tool-btn active" data-ink-tool="fountain" title="Bút máy (thanh đậm theo lực nhấn/tốc độ)">🖋️ Bút máy</button>
+              <button type="button" class="ink-tool-btn" data-ink-tool="ballpoint" title="Bút bi nét đều mượt">🖊️ Bút bi</button>
+              <button type="button" class="ink-tool-btn" data-ink-tool="pencil" title="Bút chì phác thảo">✏️ Chì</button>
+              <button type="button" class="ink-tool-btn" data-ink-tool="highlighter" title="Dạ quang (nằm dưới chữ)">🖍️ Dạ quang</button>
+              <button type="button" class="ink-tool-btn" data-ink-tool="tape" title="Băng che ôn bài (GoodNotes Study Tape – chạm để lật mở)">🩹 Băng che</button>
+              <button type="button" class="ink-tool-btn" data-ink-tool="eraser" title="Tẩy thông minh">🧽 Tẩy</button>
+              <button type="button" class="ink-tool-btn" data-ink-tool="shape" title="Vẽ hình chuẩn">🔷 Hình</button>
+              <button type="button" class="ink-tool-btn" data-ink-tool="lasso" title="Khoanh vùng di chuyển / đổi màu / phóng to">🪢 Lasso</button>
+              <button type="button" class="ink-tool-btn" data-ink-tool="text" title="Chèn hộp chữ di chuyển tự do">🔤 Hộp chữ</button>
+              <button type="button" class="ink-tool-btn" data-ink-tool="laser" title="Bút Laser thuyết trình (tự mờ)">🔴 Laser</button>
+            </div>
+            <select class="toolbar-select hidden" id="inkEraserMode" title="Kiểu tẩy">
+              <option value="stroke">Tẩy cả nét</option>
+              <option value="partial">Tẩy từng phần</option>
+              <option value="highlighter">Chỉ tẩy dạ quang</option>
+            </select>
+            <select class="toolbar-select hidden" id="inkShapeType" title="Chọn hình khối">
+              <option value="arrow">↗ Mũi tên</option>
+              <option value="line">╱ Đoạn thẳng</option>
+              <option value="rect">▭ Hình chữ nhật</option>
+              <option value="ellipse">◯ Hình tròn / Elip</option>
+              <option value="triangle">△ Tam giác</option>
+              <option value="axis">✚ Hệ trục Oxy</option>
+            </select>
+            <div class="ink-swatches" id="inkColorSwatches"></div>
+            <div class="ink-sizes" id="inkSizeBtns"></div>
+            <div class="ink-tool-group ink-right-ops">
+              <button type="button" class="ink-opt-btn" id="inkTypeHereBtn" title="Gõ chữ trực tiếp vào trang giấy này">⌨️ Gõ vào trang</button>
+              <button type="button" class="ink-opt-btn" id="inkInsertImgBtn" title="Chèn ảnh lên trang để viết chú thích đè lên">🖼️ Chèn ảnh</button>
+              <input type="file" id="inkInsertImgInput" accept="image/*" class="hidden" />
+              <button type="button" class="ink-opt-btn" id="inkToggleTapesBtn" title="Lật mở / Che lại tất cả Băng che ôn bài">🩹 Lật băng</button>
+              <button type="button" class="ink-opt-btn" id="inkExtendBtn" title="Thêm khoảng trống bên dưới để viết tiếp">＋ Khoảng viết</button>
+              <button type="button" class="ink-opt-btn active" id="inkSnapBtn" title="Giữ bút cuối nét 0.35s để tự nắn hình thông minh">✨ Tự nắn</button>
+              <button type="button" class="ink-opt-btn active" id="inkPalmBtn" title="Chống tì tay Android: ngón tay cuộn trang, chỉ bút vẽ (tắt nếu vẽ bằng tay)">✋ Chống tì</button>
+              <button type="button" class="ink-opt-btn" id="inkUndoBtn" title="Hoàn tác (Ctrl+Z hoặc chạm 2 ngón)">↩</button>
+              <button type="button" class="ink-opt-btn" id="inkRedoBtn" title="Làm lại (Ctrl+Y)">↪</button>
+              <button type="button" class="ink-opt-btn" id="inkExportPngBtn" title="Tải xuống ảnh viết tay (PNG)">💾 PNG</button>
+            </div>
+          </div>
+
+          <!-- Note Paper Container & Content (gõ chữ + viết tay chung 1 tờ giấy) -->
           <div class="note-paper-wrapper" id="notePaperWrapper">
-            <div class="note-paper-sheet paper-modern width-standard font-inter size-16" id="notePaperSheet">
-              <div class="note-content" contenteditable="true" id="noteContent" placeholder="Bắt đầu ghi chép nội dung... (Dán ảnh bằng Ctrl+V hoặc kéo thả ảnh)"></div>
+            <div class="note-paper-sheet paper-modern pattern-none width-standard font-inter size-16" id="notePaperSheet">
+              <div class="note-content" contenteditable="true" id="noteContent" placeholder="Bắt đầu ghi chép nội dung... (Dán ảnh bằng Ctrl+V hoặc chuyển sang ✍️ Viết tay)"></div>
+              <div class="note-ink-overlay" id="noteInkOverlay">
+                <canvas id="inkMainCanvas"></canvas>
+                <canvas id="inkLiveCanvas"></canvas>
+                <div class="ink-text-overlay" id="inkTextOverlay"></div>
+                <div class="ink-lasso-bar hidden" id="inkLassoBar">
+                  <button type="button" data-lasso-act="bigger" title="Phóng to vùng chọn">🔍+</button>
+                  <button type="button" data-lasso-act="smaller" title="Thu nhỏ vùng chọn">🔍−</button>
+                  <button type="button" data-lasso-act="recolor" title="Đổi sang màu đang chọn">🎨 Màu</button>
+                  <button type="button" data-lasso-act="dup" title="Nhân bản">⧉</button>
+                  <button type="button" class="danger" data-lasso-act="del" title="Xóa vùng chọn">🗑️</button>
+                </div>
+              </div>
             </div>
 
             <!-- Visual Drop Indicator Line when Dragging Images -->
@@ -1659,6 +1772,8 @@
 <div class="toast-container" id="toastContainer"></div>
 <script src="vendor/katex/katex.min.js"></script>
 <script src="app.js"></script>
+<script src="notes-organizer.js"></script>
+<script src="notes-ink.js"></script>
 <script src="focus.js"></script>
 <script src="focus-plan.js"></script>
 <script src="money.js"></script>

@@ -474,7 +474,7 @@
     clearTimeout(pushTimer);
     if (!isConnected()) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-    pushTimer = setTimeout(() => { syncNow(false); }, 4000);
+    pushTimer = setTimeout(() => { syncNow(false); }, 2500);
   }
 
   async function connect() {
@@ -684,11 +684,14 @@
       window.addEventListener('online', () => {
         if (getClientId() && lsGet(LS_CONNECTED) === '1') syncNow(false);
       });
+      window.addEventListener('focus', () => {
+        if (getClientId() && lsGet(LS_CONNECTED) === '1' && Date.now() - lastAutoSyncAt > 8000) syncNow(false);
+      });
     }
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && getClientId() && lsGet(LS_CONNECTED) === '1') {
-          if (Date.now() - lastAutoSyncAt > 30000) syncNow(false);
+          if (Date.now() - lastAutoSyncAt > 8000) syncNow(false);
         }
       });
     }

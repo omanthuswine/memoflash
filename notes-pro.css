@@ -1,0 +1,302 @@
+/* ================================================================
+   WINDOWS EXPLORER NOTES + UNIFIED HANDWRITING SHEET (notes-pro.css)
+   ================================================================ */
+
+/* ── Sidebar kiểu Windows Explorer ── */
+.note-template-wrap { position: relative; }
+.note-template-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 60;
+  min-width: 245px; padding: .35rem; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--border-hover);
+  box-shadow: 0 14px 36px rgba(0,0,0,0.45);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.note-template-menu.hidden { display: none; }
+.note-template-menu button {
+  border: none; background: transparent; color: var(--text);
+  text-align: left; font: inherit; font-size: .82rem; font-weight: 500;
+  padding: .48rem .65rem; border-radius: 7px; cursor: pointer;
+}
+.note-template-menu button:hover { background: var(--surface-2); color: var(--primary); }
+
+.notes-search-sort { display: flex; gap: .4rem; align-items: center; }
+.notes-search-sort .notes-search { flex: 1; min-width: 0; }
+.notes-sort-select { width: auto; max-width: 108px; padding: .42rem .45rem; font-size: .76rem; }
+
+.notes-smart-nav { display: flex; flex-wrap: wrap; gap: .28rem; margin-top: .45rem; }
+.ns-chip {
+  display: inline-flex; align-items: center; gap: .28rem;
+  padding: .22rem .5rem; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2);
+  font: inherit; font-size: .71rem; font-weight: 600; cursor: pointer; transition: var(--transition);
+}
+.ns-chip:hover { border-color: var(--primary); color: var(--text); }
+.ns-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.ns-chip b { font-size: .67rem; opacity: .82; }
+
+.notes-exp-bar {
+  display: flex; align-items: center; gap: .32rem;
+  margin-top: .48rem; padding-top: .42rem; border-top: 1px solid var(--border);
+}
+.notes-exp-bar #notesExpandAllBtn { margin-left: auto; }
+
+.notes-tag-cloud {
+  display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .42rem;
+  padding-top: .38rem; border-top: 1px solid var(--border);
+}
+.notes-tag-cloud.hidden { display: none; }
+.nt-chip {
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2);
+  border-radius: 999px; padding: .12rem .48rem; font: inherit; font-size: .7rem; font-weight: 600; cursor: pointer;
+}
+.nt-chip:hover { border-color: var(--primary); color: var(--text); }
+.nt-chip.active { background: rgba(168,85,247,.2); border-color: var(--accent-purple); color: var(--accent-purple); }
+.nt-chip.clear { color: var(--danger); border-color: rgba(255,91,107,.35); }
+
+/* ── Cây Windows Explorer trong #notesList ── */
+.exp-tree { display: flex; flex-direction: column; gap: 2px; padding: .2rem 0; }
+.exp-folder-row {
+  display: flex; align-items: center; gap: 2px;
+  padding: 2px 4px 2px calc(4px + var(--exp-depth, 0) * 14px);
+  border-radius: 7px; transition: background .15s;
+}
+.exp-folder-row:hover { background: var(--surface-2); }
+.exp-folder-row.active { background: rgba(124,111,247,.16); }
+.exp-folder-row.drag-over { background: rgba(16,217,160,.18); outline: 1.5px dashed var(--accent-green); }
+.exp-unfiled-row { margin-top: 4px; border-top: 1px dashed var(--border); padding-top: 5px; }
+
+.nf-caret {
+  width: 18px; height: 24px; border: none; background: transparent; color: var(--text-3);
+  cursor: pointer; font-size: .74rem; padding: 0; flex-shrink: 0;
+}
+.nf-caret.empty { opacity: .35; cursor: default; }
+.nf-pick {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: .36rem;
+  border: none; background: transparent; color: var(--text); text-align: left;
+  font: inherit; font-size: .81rem; font-weight: 600; padding: .28rem .25rem; cursor: pointer;
+}
+.nf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nf-cnt { font-size: .68rem; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.nf-ops { display: none; gap: 1px; padding-right: 2px; }
+.exp-folder-row:hover .nf-ops { display: inline-flex; }
+.nf-ops button {
+  height: 22px; padding: 0 4px; border: none; background: transparent; color: var(--text-3);
+  border-radius: 5px; cursor: pointer; font-size: .7rem;
+}
+.nf-ops button:hover { background: var(--surface); color: var(--text); }
+
+.exp-children {
+  display: flex; flex-direction: column; gap: 2px;
+  border-left: 1.5px solid var(--border);
+  margin-left: calc(13px + var(--exp-depth, 0) * 14px);
+  padding-left: 4px;
+}
+.exp-file-row {
+  display: flex; align-items: center; gap: .38rem;
+  padding: .34rem .5rem !important; margin: 0 !important;
+  border-radius: 7px; border: 1px solid transparent !important;
+  background: transparent !important; cursor: pointer;
+}
+.exp-file-row:hover { background: var(--surface-2) !important; }
+.exp-file-row.active {
+  background: rgba(124,111,247,.18) !important;
+  border-color: rgba(124,111,247,.38) !important;
+}
+.exp-file-ico { font-size: .82rem; flex-shrink: 0; }
+.exp-file-name {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: .8rem; font-weight: 500; color: var(--text);
+}
+.exp-file-row.active .exp-file-name { font-weight: 700; color: var(--primary); }
+
+.note-item-badges { display: flex; flex-wrap: wrap; gap: .25rem; margin: .25rem 0 .18rem; }
+.ni-folder, .ni-tag {
+  font-size: .67rem; font-weight: 600; padding: .08rem .4rem; border-radius: 999px;
+  background: var(--surface-2); color: var(--text-2); flex-shrink: 0;
+}
+.ni-tag { background: rgba(124,111,247,.14); color: var(--primary); }
+
+/* ── Breadcrumb, Mode Switch, Tags & Outline ── */
+.note-crumb-row {
+  display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; margin-bottom: .35rem;
+}
+.note-breadcrumb { display: flex; align-items: center; gap: .2rem; flex-wrap: wrap; flex: 1; min-width: 0; }
+.nb-crumb {
+  border: none; background: transparent; color: var(--text-3); font: inherit; font-size: .76rem;
+  font-weight: 600; padding: .14rem .35rem; border-radius: 5px; cursor: pointer;
+}
+.nb-crumb:hover { background: var(--surface-2); color: var(--text); }
+.nb-sep { color: var(--text-3); font-size: .75rem; }
+.nb-plain { color: var(--text-3); font-size: .74rem; }
+
+.note-mode-switch {
+  display: inline-flex; padding: 2px; border-radius: 9px;
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.note-mode-switch .mode-tab {
+  border: none; background: transparent; color: var(--text-2);
+  font: inherit; font-size: .76rem; font-weight: 700;
+  padding: .28rem .7rem; border-radius: 7px; cursor: pointer; transition: var(--transition);
+}
+.note-mode-switch .mode-tab.active { background: var(--primary); color: #fff; }
+#noteInkVisBtn.active { border-color: rgba(16,217,160,.4); color: var(--accent-green); }
+
+.note-tags-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .32rem; margin-top: .35rem;
+}
+.note-tags-lbl { font-size: .78rem; }
+.note-tags-list { display: inline-flex; flex-wrap: wrap; gap: .3rem; }
+.note-tag-chip {
+  display: inline-flex; align-items: center; gap: .25rem;
+  padding: .12rem .48rem; border-radius: 999px;
+  background: rgba(124,111,247,.15); color: var(--primary);
+  font-size: .72rem; font-weight: 600;
+}
+.note-tag-chip button {
+  border: none; background: none; color: inherit; cursor: pointer; font-size: .68rem; padding: 0; opacity: .75;
+}
+.note-tag-chip button:hover { opacity: 1; color: var(--danger); }
+.note-tag-input {
+  border: 1px dashed transparent; background: transparent; color: var(--text);
+  font: inherit; font-size: .75rem; padding: .14rem .4rem; border-radius: 6px; min-width: 150px; outline: none;
+}
+.note-tag-input:focus { border-color: var(--border-hover); background: var(--surface-2); }
+
+.note-outline-panel {
+  border-bottom: 1px solid var(--border); background: var(--surface-2);
+  padding: .55rem .9rem; max-height: 190px; overflow-y: auto;
+}
+.note-outline-panel.hidden { display: none; }
+.note-outline-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: .76rem; font-weight: 700; color: var(--text-2); margin-bottom: .35rem;
+}
+.note-outline-list { display: flex; flex-direction: column; gap: 2px; }
+.outline-item {
+  border: none; background: transparent; color: var(--text); text-align: left;
+  font: inherit; font-size: .8rem; padding: .24rem .45rem; border-radius: 6px; cursor: pointer;
+}
+.outline-item:hover { background: var(--surface); color: var(--primary); }
+.outline-item.lvl-h1 { font-weight: 700; }
+.outline-item.lvl-h2 { padding-left: 1.15rem; font-weight: 600; }
+.outline-item.lvl-h3 { padding-left: 2rem; color: var(--text-2); font-size: .76rem; }
+.no-outline { font-size: .76rem; color: var(--text-3); margin: .15rem 0; }
+
+/* ── Mẫu giấy thống nhất cho cả Gõ chữ & Viết tay ── */
+.note-paper-sheet { position: relative; }
+.note-paper-sheet .note-content { position: relative; z-index: 2; }
+.note-paper-sheet.pattern-lined {
+  background-image:
+    linear-gradient(90deg, transparent 74px, rgba(244, 63, 94, 0.28) 74px, rgba(244, 63, 94, 0.28) 76px, transparent 76px),
+    repeating-linear-gradient(0deg, transparent, transparent 31px, rgba(148, 163, 184, 0.26) 31px, rgba(148, 163, 184, 0.26) 32px);
+}
+.note-paper-sheet.pattern-grid {
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.22) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+.note-paper-sheet.pattern-dot {
+  background-image: radial-gradient(rgba(148, 163, 184, 0.48) 1.35px, transparent 1.35px);
+  background-size: 24px 24px;
+}
+.note-paper-sheet.pattern-cornell {
+  background-image:
+    linear-gradient(90deg, transparent 28%, rgba(99, 102, 241, 0.3) 28%, rgba(99, 102, 241, 0.3) calc(28% + 2px), transparent calc(28% + 2px)),
+    repeating-linear-gradient(0deg, transparent, transparent 31px, rgba(148, 163, 184, 0.22) 31px, rgba(148, 163, 184, 0.22) 32px);
+}
+
+/* ── Bật/Tắt thanh công cụ Văn bản <-> Viết tay trên cùng 1 trang giấy ── */
+#noteEditor.ink-mode-active #noteToolbar { display: none !important; }
+#noteEditor:not(.ink-mode-active) #inkToolbar { display: none !important; }
+#noteEditor.toolbars-collapsed #inkToolbar { display: none !important; }
+
+.note-ink-overlay {
+  position: absolute; inset: 0; z-index: 4;
+  pointer-events: none;
+}
+#noteEditor.ink-mode-active .note-ink-overlay:not(.passthrough) {
+  pointer-events: auto;
+}
+.note-ink-overlay.ink-hidden { opacity: 0; pointer-events: none !important; }
+
+#inkMainCanvas, #inkLiveCanvas {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  display: block; user-select: none; -webkit-user-select: none;
+}
+#inkMainCanvas { z-index: 1; }
+#inkLiveCanvas { z-index: 2; cursor: crosshair; }
+
+.ink-text-overlay { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.ink-text-input {
+  position: absolute; pointer-events: auto; min-width: 140px; min-height: 36px;
+  padding: 4px 6px; border: 1.5px dashed var(--primary); border-radius: 6px;
+  background: rgba(255,255,255,0.88); font-family: 'Plus Jakarta Sans', Inter, sans-serif;
+  font-weight: 600; outline: none; resize: both;
+}
+
+.ink-lasso-bar {
+  position: absolute; z-index: 6;
+  display: flex; align-items: center; gap: .25rem; padding: .28rem .4rem;
+  border-radius: 10px; background: var(--surface); border: 1px solid var(--border-hover);
+  box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+}
+.ink-lasso-bar.hidden { display: none; }
+.ink-lasso-bar button {
+  border: none; background: var(--surface-2); color: var(--text);
+  border-radius: 7px; padding: .28rem .5rem; font: inherit; font-size: .76rem; font-weight: 600; cursor: pointer;
+}
+.ink-lasso-bar button:hover { background: var(--primary); color: #fff; }
+.ink-lasso-bar button.danger:hover { background: var(--danger); }
+
+/* ── Thanh công cụ Viết tay gọn đẹp ── */
+.ink-toolbar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .38rem;
+  padding: .45rem .75rem; background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.ink-fav-pens {
+  display: inline-flex; align-items: center; gap: .25rem;
+  padding-right: .4rem; border-right: 1px solid var(--border);
+}
+.ink-fav-btn {
+  display: inline-flex; align-items: center; gap: .22rem;
+  padding: .24rem .42rem; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface-2); cursor: pointer; font-size: .74rem;
+}
+.ink-fav-btn.active { border-color: var(--primary); background: rgba(124,111,247,.16); }
+.ink-fav-dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); }
+
+.ink-tool-group { display: inline-flex; flex-wrap: wrap; gap: .24rem; align-items: center; }
+.ink-right-ops { margin-left: auto; }
+.ink-tool-btn, .ink-opt-btn {
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2);
+  border-radius: 8px; padding: .32rem .54rem; font: inherit; font-size: .75rem; font-weight: 600;
+  cursor: pointer; transition: var(--transition); white-space: nowrap;
+}
+.ink-tool-btn:hover, .ink-opt-btn:hover:not(:disabled) { border-color: var(--primary); color: var(--text); }
+.ink-tool-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.ink-opt-btn.active { background: rgba(16,217,160,.16); border-color: var(--accent-green); color: var(--accent-green); }
+.ink-opt-btn:disabled { opacity: .35; cursor: not-allowed; }
+
+.ink-swatches { display: inline-flex; align-items: center; gap: .28rem; padding: 0 .2rem; }
+.ink-swatch {
+  width: 21px; height: 21px; border-radius: 50%; border: 2px solid transparent; cursor: pointer;
+  transition: transform .12s;
+}
+.ink-swatch.active { border-color: var(--text); transform: scale(1.16); box-shadow: 0 0 0 2px var(--primary-glow); }
+.ink-color-picker { width: 23px; height: 23px; border: none; padding: 0; background: none; cursor: pointer; border-radius: 50%; }
+
+.ink-sizes { display: inline-flex; align-items: center; gap: .22rem; }
+.ink-size-btn {
+  width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--border);
+  background: var(--surface-2); display: grid; place-items: center; cursor: pointer;
+}
+.ink-size-btn i { display: block; border-radius: 50%; background: var(--text); }
+.ink-size-btn.active { border-color: var(--primary); background: rgba(124,111,247,.16); }
+
+@media (pointer: coarse) {
+  .ink-tool-btn, .ink-opt-btn { padding: .44rem .66rem; font-size: .8rem; min-height: 36px; }
+  .ink-swatch { width: 25px; height: 25px; }
+  .ink-size-btn { width: 32px; height: 32px; }
+  .nf-ops { display: inline-flex; }
+}
