@@ -54,4 +54,5 @@ Bạn chỉ cần thiết lập **1 lần duy nhất** (~5 phút), hoàn toàn *
 
 ## Mẹo tránh xung đột dữ liệu
 - Khi học xong trên máy nào, hãy đợi ~4 giây (hoặc bấm **🔄 Đồng bộ ngay** / chấm trạng thái Drive ở góc dưới thanh bên) trước khi chuyển sang máy kia.
-- Nếu lỡ sửa khác nhau trên cả 2 máy khi mất mạng, lần đồng bộ tiếp theo MemoFlash sẽ **hỏi bạn giữ bản nào** (và tự sao lưu dự phòng trên Drive) chứ không tự ý ghi đè làm mất dữ liệu.
+- Nếu lỡ sửa trên cả 2 máy khi mất mạng, lần đồng bộ tiếp theo MemoFlash sẽ **tự gộp từng ghi chú, từng thẻ**. Riêng khi cùng một ghi chú bị sửa chữ ở cả 2 máy thì giữ bản mới hơn, bản kia lưu thành ghi chú riêng có chữ **"(bản trùng …)"** để bạn xem lại.
+- Trước mỗi lần nhận dữ liệu từ Drive, app tự sao lưu bản trên máy. Cần quay lại thì vào **Cài đặt → ☁️ Đồng bộ Google Drive → 🛟 Sao lưu tự động → Khôi phục**.
