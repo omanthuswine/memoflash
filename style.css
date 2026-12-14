@@ -1334,9 +1334,46 @@ body.has-banner .main-content { padding-top: calc(2rem + 44px); }
   z-index: 1200 !important;
   width: 100vw !important;
   height: 100vh !important;
+  height: 100dvh !important;
   border-radius: 0 !important;
   border: none !important;
   margin: 0 !important;
+}
+
+/* Ghi chú: khóa viewport 100dvh, thu gọn header trên cùng để nhường tối đa diện tích viết */
+body.view-notes-active .main-content {
+  padding: .45rem .75rem;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+body.view-notes-active #view-notes.active {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+body.view-notes-active .note-main-header {
+  margin-bottom: .4rem;
+  align-items: center;
+  gap: .5rem;
+  flex-shrink: 0;
+}
+body.view-notes-active .note-main-header .view-title {
+  font-size: 1.25rem;
+}
+body.view-notes-active .note-main-header .view-subtitle {
+  display: none;
+}
+body.view-notes-active .notes-layout {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  border-radius: 12px;
 }
 
 .notes-layout.fullscreen-focus .notes-sidebar {
@@ -1607,14 +1644,16 @@ body.app-loading::after {
   font-size: 1rem;
 }
 
-/* Thu gọn thanh công cụ ghi chú: chỉ giữ hàng tiêu đề, nhường chỗ cho trang giấy */
+/* Thu gọn thanh công cụ ghi chú: chỉ giữ hàng tiêu đề, nhường chỗ tối đa cho trang giấy */
 .note-editor.toolbars-collapsed .note-meta,
-.note-editor.toolbars-collapsed .note-toolbar {
-  display: none;
+.note-editor.toolbars-collapsed .note-toolbar,
+.note-editor.toolbars-collapsed .note-tags-bar,
+.note-editor.toolbars-collapsed .note-footer-bar {
+  display: none !important;
 }
 .note-editor.toolbars-collapsed .note-editor-header {
-  padding-top: .45rem;
-  padding-bottom: .45rem;
+  padding-top: .4rem;
+  padding-bottom: .4rem;
 }
 
 /* Toolbar */
@@ -1892,7 +1931,7 @@ body.app-loading::after {
   flex: 1;
   overflow-y: auto;
   display: block;
-  padding: 2rem 1.5rem 5rem 1.5rem;
+  padding: .85rem .9rem 2.5rem .9rem;
   background: var(--bg-2);
   transition: background .2s ease;
   box-sizing: border-box;
@@ -1906,7 +1945,7 @@ body.app-loading::after {
   height: auto;
   display: flow-root;
   border-radius: 12px;
-  padding: 2.5rem 3rem;
+  padding: 1.75rem 2rem;
   transition: max-width .25s ease, background .25s ease, color .25s ease, font-family .2s ease;
   position: relative;
   box-shadow: 0 6px 30px rgba(0,0,0,0.12);
@@ -1918,8 +1957,8 @@ body.app-loading::after {
 /* Đường ngắt trang hiển thị bên trong note content (chèn bởi JS) */
 .note-page-break {
   display: block;
-  width: calc(100% + 6rem); /* Trải đều qua padding */
-  margin-left: -3rem;
+  width: calc(100% + 4rem); /* Trải đều qua padding */
+  margin-left: -2rem;
   height: 28px;
   border: none;
   position: relative;
@@ -2659,20 +2698,85 @@ body.app-loading::after {
   }
 }
 
-/* ===== RESPONSIVE ===== */
-@media (max-width: 900px) {
+/* ===== RESPONSIVE (Phone & Android Tablet Portrait) ===== */
+@media (max-width: 900px), (orientation: portrait) and (max-width: 1024px) {
+  .mobile-menu-btn { display: inline-flex; top: .55rem; left: .6rem; width: 38px; height: 38px; z-index: 150; }
+  .sidebar { transform: translateX(-100%); transition: transform var(--transition); }
+  .sidebar.mobile-open {
+    transform: translateX(0);
+    width: var(--sidebar-w) !important;
+  }
+  .sidebar.mobile-open .logo-text,
+  .sidebar.mobile-open .nav-label,
+  .sidebar.mobile-open .streak-count,
+  .sidebar.mobile-open .streak-label { opacity: 1 !important; width: auto !important; }
+  .sidebar.mobile-open .sidebar-toggle { display: none; }
+
+  .main-content,
+  body.sidebar-collapsed .main-content { margin-left: 0 !important; padding: 3.6rem .75rem 2.5rem; }
+  body.view-notes-active .main-content,
+  body.view-notes-active.sidebar-collapsed .main-content { padding: .35rem; }
+  body.view-notes-active .note-main-header { padding-left: 46px; min-height: 38px; margin-bottom: .35rem; }
+  body.view-notes-active .note-main-header .view-title { font-size: 1.05rem; }
+  body.view-notes-active .note-main-header .header-actions { gap: .35rem; flex-wrap: wrap; }
+  body.view-notes-active .note-main-header .header-actions .btn { padding: .34rem .58rem; font-size: .78rem; }
+
   .library-layout { grid-template-columns: 1fr; }
   .folder-tree-panel { position: static; }
-  .notes-layout { grid-template-columns: 1fr; height: auto; }
-  .notes-sidebar { max-height: 250px; border-right: none; border-bottom: 1px solid var(--border); }
+
+  /* Notes: danh sách trượt ngang (drawer) thay vì chiếm dọc trên màn hình dọc */
+  .notes-layout {
+    display: block;
+    position: relative;
+    height: 100%;
+  }
+  .notes-layout.sidebar-collapsed {
+    display: block;
+  }
+  .notes-sidebar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 70;
+    width: min(305px, 85vw);
+    max-height: none;
+    height: 100%;
+    border-right: 1px solid var(--border);
+    border-bottom: none;
+    box-shadow: 8px 0 32px rgba(0, 0, 0, 0.45);
+    transform: translateX(0);
+    opacity: 1;
+    pointer-events: auto;
+    transition: transform .22s ease, opacity .2s ease;
+  }
+  .notes-layout.sidebar-collapsed .notes-sidebar {
+    width: min(305px, 85vw);
+    transform: translateX(-106%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .note-editor-area { width: 100%; height: 100%; }
+
+  /* Tối ưu giấy viết tràn lề & toolbar 1 hàng vuốt ngang */
+  .note-editor-header { padding: .38rem .55rem; }
+  .note-crumb-row { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; gap: .35rem; }
+  .note-crumb-row::-webkit-scrollbar { display: none; }
+  .note-crumb-row > * { flex-shrink: 0; }
+  .note-title-row { flex-wrap: wrap; gap: .3rem; }
+  .note-title-input { font-size: 1.12rem; min-width: 140px; }
+  .note-header-quick-actions { flex-wrap: wrap; gap: .25rem; }
+  .note-header-quick-actions .btn { padding: .3rem .5rem; font-size: .76rem; }
+  .toolbar-primary-row { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding: .35rem .55rem; }
+  .toolbar-primary-row::-webkit-scrollbar { display: none; }
+  .toolbar-primary-row > * { flex-shrink: 0; }
+  .note-paper-wrapper { padding: .4rem .35rem 2rem; }
+  .note-paper-sheet,
+  .note-paper-sheet.paged { padding: 1.1rem 1rem !important; border-radius: 8px; max-width: 100% !important; }
+  .note-page-break { width: calc(100% + 2rem); margin-left: -1rem; }
+  .note-footer-bar { padding: .3rem .6rem; gap: .4rem; }
+  .note-footer-actions { display: none; }
 }
 
 @media (max-width: 768px) {
-  .mobile-menu-btn { display: inline-flex; }
-  .sidebar { transform: translateX(-100%); transition: transform var(--transition); }
-  .sidebar.mobile-open { transform: translateX(0); }
-  .main-content { margin-left: 0; padding: 4.25rem 1rem 2.5rem; }
-  body.sidebar-collapsed .main-content { margin-left: 0; }
   .stats-grid { grid-template-columns: 1fr 1fr; }
   .rating-buttons { gap: .5rem; }
   .rating-btn { min-width: 64px; padding: .75rem .9rem; }
@@ -2690,7 +2794,7 @@ body.app-loading::after {
   box-shadow: none !important;
   border: none !important;
   border-radius: 0;
-  padding: 3.5rem 3.5rem;
+  padding: 2rem 2.25rem;
 }
 .note-paper-sheet.paged .note-content {
   position: relative;

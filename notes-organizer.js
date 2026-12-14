@@ -639,6 +639,7 @@
       if (item && b) {
         b.saveActiveNote();
         b.setActiveNoteId(item.dataset.noteId);
+        b.collapseNotesSidebarOnMobile?.();
         b.renderNotesView();
       }
     });

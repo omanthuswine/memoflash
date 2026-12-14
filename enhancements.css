@@ -377,3 +377,16 @@ body.study-zen .flashcard-scene { max-width: 700px; }
   .write-rate-buttons { grid-template-columns: 1fr 1fr; }
   .write-status-pill { margin-left: 0; }
 }
+@media (orientation: portrait), (max-width: 768px) {
+  .study-header { gap: .45rem; }
+  .study-mode-switch { max-width: 150px; }
+  .write-canvas-shell { height: 240px; }
+  .write-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .write-toolbar::-webkit-scrollbar { display: none; }
+  .write-toolbar > * { flex-shrink: 0; }
+}

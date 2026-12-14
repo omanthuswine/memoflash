@@ -1566,10 +1566,13 @@ function navigateTo(view) {
       saveActiveNote(); // Lưu ngay lập tức
     } catch {}
     hideNoteImageBar();
+    stopNoteTts();
+    setNoteFullscreen(false);
     if (reviewingNoteId) endNoteReview(); // rời trang Ghi chú giữa chừng → thôi ôn (chưa chấm điểm)
   }
 
   if (view !== 'study') setStudyZen(false);
+  document.body.classList.toggle('view-notes-active', view === 'notes');
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.getElementById(`view-${view}`).classList.add('active');
@@ -4776,8 +4779,8 @@ function applyNoteStyling(note) {
   const widthSel = document.getElementById('notePageWidthSelect');
   if (widthSel) widthSel.value = width;
 
-  // Apply saved page zoom level
-  const savedZoom = (db && db.settings && db.settings.noteZoom) ? db.settings.noteZoom : 100;
+  // Apply saved page zoom level (riêng theo từng thiết bị & hướng màn hình ngang/dọc)
+  const savedZoom = getSavedDeviceNoteZoom();
   setNotePageZoom(savedZoom, false);
   window.notesInkApi?.onPaperThemeChanged?.(paper);
 
@@ -4939,6 +4942,7 @@ function showNoteContent(target, html) {
 
 // Nhớ ghi chú đang xem (riêng trên máy này) → vào lại trang Ghi chú là mở tiếp, không phải bấm "Hiện DS" chọn lại
 const LAST_NOTE_KEY = 'memoflash_lastNoteId';
+let lastRenderedNoteId = null;
 
 function renderNoteEditor() {
   const emptyState = document.getElementById('noteEmptyState');
@@ -4949,6 +4953,8 @@ function renderNoteEditor() {
     try { last = localStorage.getItem(LAST_NOTE_KEY); } catch {}
     if (last && db.notes.some(n => n.id === last)) activeNoteId = last;
   }
+  if (lastRenderedNoteId && lastRenderedNoteId !== activeNoteId) stopNoteTts();
+  lastRenderedNoteId = activeNoteId || null;
   if (activeNoteId) { try { localStorage.setItem(LAST_NOTE_KEY, activeNoteId); } catch {} }
   if (reviewingNoteId && reviewingNoteId !== activeNoteId) endNoteReview(); // chuyển sang ghi chú khác → thôi ôn bài trước
 
@@ -5013,6 +5019,11 @@ window.notesCoreBridge = {
   renderNotesList,
   renderNoteEditor,
   updateNoteSrUI,
+  collapseNotesSidebarOnMobile: () => {
+    if (!isPortraitOrNarrowViewport()) return;
+    db.settings.notesListCollapsed = true;
+    applyNotesListCollapsed();
+  },
   getDescendantFolderIds,
   isDeckFolder,
   isNoteFolder,
@@ -5199,6 +5210,26 @@ function triggerNoteAutoSave() {
 let currentNoteZoom = 100;
 let noteZoomSaveTimer = null;
 
+function isPortraitOrNarrowViewport() {
+  if (typeof window === 'undefined') return false;
+  return window.innerWidth <= 900 || Boolean(window.matchMedia?.('(orientation: portrait) and (max-width: 1024px)')?.matches);
+}
+
+function noteZoomStorageKey() {
+  return isPortraitOrNarrowViewport() ? 'memoflash_note_zoom_portrait' : 'memoflash_note_zoom_landscape';
+}
+
+function getSavedDeviceNoteZoom() {
+  try {
+    const raw = localStorage.getItem(noteZoomStorageKey());
+    if (raw) {
+      const n = Math.round(Number(raw));
+      if (Number.isFinite(n) && n >= 30 && n <= 250) return n;
+    }
+  } catch {}
+  return 100;
+}
+
 function setNotePageZoom(percent, save = true) {
   percent = Math.round(Number(percent));
   if (isNaN(percent)) percent = 100;
@@ -5222,14 +5253,29 @@ function setNotePageZoom(percent, save = true) {
   }
   window.notesInkApi?.syncCanvasSize?.();
 
-  if (save && db && db.settings) {
-    db.settings.noteZoom = percent;
-    // Kéo thanh trượt / Ctrl+cuộn chuột tạo hàng chục sự kiện liên tiếp → chỉ lưu khi dừng tay
-    // (trước đây mỗi nấc zoom lại ghi toàn bộ dữ liệu + gửi lên server)
+  if (save) {
     clearTimeout(noteZoomSaveTimer);
-    noteZoomSaveTimer = setTimeout(saveDB, 600);
+    noteZoomSaveTimer = setTimeout(() => {
+      try { localStorage.setItem(noteZoomStorageKey(), String(percent)); } catch {}
+    }, 250);
   }
 }
+
+let noteOrientResizeTimer = null;
+let lastNoteOrientKey = noteZoomStorageKey();
+window.addEventListener('resize', () => {
+  if (currentView !== 'notes') return;
+  clearTimeout(noteOrientResizeTimer);
+  noteOrientResizeTimer = setTimeout(() => {
+    const key = noteZoomStorageKey();
+    if (key !== lastNoteOrientKey) {
+      lastNoteOrientKey = key;
+      setNotePageZoom(getSavedDeviceNoteZoom(), false);
+    } else {
+      window.notesInkApi?.syncCanvasSize?.();
+    }
+  }, 180);
+});
 
 // Zoom event listeners
 document.getElementById('noteZoomSlider')?.addEventListener('input', e => {
@@ -6066,38 +6112,70 @@ document.addEventListener('click', e => {
 // ================================================================
 // SIDEBAR COLLAPSE & FULLSCREEN FOCUS
 // ================================================================
-// Trạng thái "Thu gọn DS" được ghi nhớ – trước đây mở lại app là danh sách hiện lại, trang giấy hẹp đi
+// Trạng thái "Thu gọn DS" được ghi nhớ – trên màn hình dọc tự thu gọn khi đã có ghi chú để nhường chỗ viết
 function applyNotesListCollapsed() {
-  const collapsed = !!db.settings.notesListCollapsed;
+  let collapsed = db.settings.notesListCollapsed;
+  if (collapsed === undefined && isPortraitOrNarrowViewport() && activeNoteId) {
+    collapsed = true;
+  }
+  collapsed = !!collapsed;
   document.getElementById('notesLayout')?.classList.toggle('sidebar-collapsed', collapsed);
   const icon = document.getElementById('toggleNoteSidebarIcon');
   const text = document.getElementById('toggleNoteSidebarText');
   if (icon) icon.textContent = collapsed ? '▶' : '◀';
   if (text) text.textContent = collapsed ? 'Hiện DS' : 'Thu gọn DS';
+  const inlineBtn = document.getElementById('noteInlineSidebarBtn');
+  if (inlineBtn) inlineBtn.classList.toggle('active', !collapsed);
 }
 
-document.getElementById('toggleNoteSidebarBtn')?.addEventListener('click', () => {
-  db.settings.notesListCollapsed = !db.settings.notesListCollapsed;
+function toggleNotesSidebar() {
+  const layout = document.getElementById('notesLayout');
+  const nextCollapsed = !(layout?.classList.contains('sidebar-collapsed'));
+  db.settings.notesListCollapsed = nextCollapsed;
   applyNotesListCollapsed();
   saveDB();
-  // Trang giấy đổi độ rộng (có hiệu ứng 0.25s) → cập nhật lại khung chỉnh ảnh đang chọn
+  window.notesInkApi?.syncCanvasSize?.();
   if (selectedNoteImg) setTimeout(updateSelectedImageOverlay, 300);
+}
+
+document.getElementById('toggleNoteSidebarBtn')?.addEventListener('click', toggleNotesSidebar);
+document.getElementById('noteInlineSidebarBtn')?.addEventListener('click', toggleNotesSidebar);
+
+// Chạm vào vùng trang giấy khi ngăn DS đang mở trên màn hình dọc → tự đóng ngăn DS
+document.getElementById('noteEditorArea')?.addEventListener('pointerdown', e => {
+  if (!isPortraitOrNarrowViewport()) return;
+  const layout = document.getElementById('notesLayout');
+  if (!layout || layout.classList.contains('sidebar-collapsed')) return;
+  if (e.target.closest('#noteInlineSidebarBtn, #toggleNoteSidebarBtn')) return;
+  db.settings.notesListCollapsed = true;
+  applyNotesListCollapsed();
 });
+
+function setNoteFullscreen(on) {
+  const layout = document.getElementById('notesLayout');
+  if (!layout) return;
+  const isFullscreen = !!on;
+  layout.classList.toggle('fullscreen-focus', isFullscreen);
+  const icon = document.getElementById('fullscreenBtnIcon');
+  const text = document.getElementById('fullscreenBtnText');
+  if (icon) icon.textContent = isFullscreen ? '⤓' : '⛶';
+  if (text) text.textContent = isFullscreen ? 'Thu nhỏ' : 'Toàn màn hình';
+  const inlineFs = document.getElementById('noteInlineFullscreenBtn');
+  if (inlineFs) inlineFs.textContent = isFullscreen ? '⤓' : '⛶';
+  window.notesInkApi?.syncCanvasSize?.();
+  schedulePaginate(40);
+}
 
 document.getElementById('toggleNoteFullscreenBtn')?.addEventListener('click', () => {
   const layout = document.getElementById('notesLayout');
-  if (!layout) return;
-  const isFullscreen = layout.classList.toggle('fullscreen-focus');
-  const icon = document.getElementById('fullscreenBtnIcon');
-  const text = document.getElementById('fullscreenBtnText');
-  if (isFullscreen) {
-    if (icon) icon.textContent = '⤓';
-    if (text) text.textContent = 'Thu nhỏ';
-    showToast('Nhấn Esc hoặc bấm nút để thoát toàn màn hình', 'info');
-  } else {
-    if (icon) icon.textContent = '⛶';
-    if (text) text.textContent = 'Toàn màn hình';
-  }
+  const next = !(layout?.classList.contains('fullscreen-focus'));
+  setNoteFullscreen(next);
+  if (next) showToast('Nhấn Esc hoặc bấm nút ⤓ để thoát toàn màn hình', 'info');
+});
+document.getElementById('noteInlineFullscreenBtn')?.addEventListener('click', () => {
+  const layout = document.getElementById('notesLayout');
+  const next = !(layout?.classList.contains('fullscreen-focus'));
+  setNoteFullscreen(next);
 });
 
 // Escape: đóng modal đang mở trên cùng, hoặc thoát toàn màn hình
@@ -6116,11 +6194,7 @@ document.addEventListener('keydown', e => {
     }
     const layout = document.getElementById('notesLayout');
     if (layout?.classList.contains('fullscreen-focus')) {
-      layout.classList.remove('fullscreen-focus');
-      const icon = document.getElementById('fullscreenBtnIcon');
-      const text = document.getElementById('fullscreenBtnText');
-      if (icon) icon.textContent = '⛶';
-      if (text) text.textContent = 'Toàn màn hình';
+      setNoteFullscreen(false);
     }
   }
 });
