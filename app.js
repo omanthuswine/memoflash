@@ -5095,6 +5095,7 @@ window.notesCoreBridge = {
   schedulePaginate: typeof schedulePaginate === 'function' ? schedulePaginate : (() => {}),
   setNotePageZoom: typeof setNotePageZoom === 'function' ? setNotePageZoom : (() => {}),
   getNotePageZoom: () => currentNoteZoom,
+  previewNoteZoom, commitNoteZoom, cancelNoteZoom,
   getPagePitch: () => (notePagination.count ? notePagination.pitch : 0),
   triggerNoteAutoSave: typeof triggerNoteAutoSave === 'function' ? triggerNoteAutoSave : (() => {}),
   setupNoteImages: typeof setupNoteImages === 'function' ? setupNoteImages : (() => {}),
@@ -5323,7 +5324,8 @@ function layoutNoteSheet() {
 
 // anchor: điểm trên màn hình phải đứng yên khi thu phóng (con trỏ chuột / giữa 2 ngón tay); mặc định là mép trên vùng xem
 function setNotePageZoom(percent, save = true, anchor = null) {
-  percent = Math.round(Number(percent));
+  clearZoomPreview();
+  percent = Math.round(Number(percent) * 10) / 10;
   if (!percent || isNaN(percent)) percent = currentNoteZoom || 100; // ô % để trống → giữ nguyên (trước đây tụt xuống 30%)
   percent = Math.max(30, Math.min(250, percent));
   currentNoteZoom = percent;
@@ -5345,11 +5347,7 @@ function setNotePageZoom(percent, save = true, anchor = null) {
     }
   }
 
-  const slider = document.getElementById('noteZoomSlider');
-  const input = document.getElementById('noteZoomInput');
-
-  if (slider) slider.value = Math.max(50, Math.min(200, percent));
-  if (input) input.value = percent;
+  showNoteZoomPercent(percent);
 
   if (selectedNoteImg) {
     updateSelectedImageOverlay();
@@ -5359,9 +5357,105 @@ function setNotePageZoom(percent, save = true, anchor = null) {
   if (save) {
     clearTimeout(noteZoomSaveTimer);
     noteZoomSaveTimer = setTimeout(() => {
-      try { localStorage.setItem(noteZoomStorageKey(), String(percent)); } catch {}
+      try { localStorage.setItem(noteZoomStorageKey(), String(Math.round(percent))); } catch {}
     }, 250);
   }
+}
+
+function showNoteZoomPercent(percent) {
+  const slider = document.getElementById('noteZoomSlider');
+  const input = document.getElementById('noteZoomInput');
+  if (slider) slider.value = Math.max(50, Math.min(200, percent));
+  if (input) input.value = Math.round(percent);
+}
+
+// ── Thu phóng mượt khi đang chụm ngón / lăn chuột / kéo thanh trượt ──
+// Đổi "zoom" thật bắt trình duyệt dàn lại toàn bộ chữ của ghi chú ở MỖI nhịp tay → giật. Trong lúc thao tác chỉ kéo giãn
+// hình ảnh tờ giấy (transform, do card đồ họa làm), dừng tay mới đổi zoom thật đúng 1 lần, ở đúng vị trí đang thấy.
+let zoomGesture = null;
+let zoomCommitTimer = 0;
+
+function previewNoteZoom(percent, at = null) {
+  const sheet = document.getElementById('notePaperSheet');
+  const wrapper = document.getElementById('notePaperWrapper');
+  if (!sheet || !wrapper || !(percent > 0)) return;
+  clearTimeout(zoomCommitTimer);
+  if (!zoomGesture) {
+    const r = sheet.getBoundingClientRect(), w = wrapper.getBoundingClientRect(), cs = getComputedStyle(wrapper);
+    const p = at || { x: w.left + wrapper.clientWidth / 2, y: w.top };
+    zoomGesture = {
+      from: currentNoteZoom, css: noteEffectiveZoom(), at: p, grabX: p.x - r.left, grabY: p.y - r.top,
+      left: r.left, top: r.top, width: r.width, height: r.height, sl: wrapper.scrollLeft, st: wrapper.scrollTop,
+      viewL: w.left + (parseFloat(cs.paddingLeft) || 0), viewR: w.left + wrapper.clientWidth - (parseFloat(cs.paddingRight) || 0),
+      viewB: w.top + wrapper.clientHeight - (parseFloat(cs.paddingBottom) || 0), raf: 0,
+    };
+    sheet.style.transformOrigin = '0 0';
+    sheet.style.willChange = 'transform';
+  }
+  const g = zoomGesture;
+  g.percent = Math.max(30, Math.min(250, Math.round(percent * 10) / 10));
+  if (at) g.at = at;
+  if (!g.raf) g.raf = requestAnimationFrame(drawZoomPreview);
+}
+
+// Vị trí tờ giấy trên màn hình – giữ đúng giới hạn cuộn như khi đổi zoom thật, để lúc thả tay không bị nhảy
+function zoomPreviewBox(g) {
+  const k = g.percent / g.from, w = g.width * k, avail = g.viewR - g.viewL, restTop = g.top + g.st;
+  const left = w <= avail ? g.viewL + (avail - w) / 2 : Math.max(g.viewR - w, Math.min(g.viewL, g.at.x - g.grabX * k));
+  const top = Math.max(Math.min(restTop, g.viewB - g.height * k), Math.min(restTop, g.at.y - g.grabY * k));
+  return { k, left, top };
+}
+
+function drawZoomPreview() {
+  const g = zoomGesture;
+  const sheet = document.getElementById('notePaperSheet');
+  const wrapper = document.getElementById('notePaperWrapper');
+  if (!g || !sheet || !wrapper) return;
+  g.raf = 0;
+  const box = zoomPreviewBox(g);
+  for (let i = 0; i < 2; i++) { // thu nhỏ có thể làm trình duyệt tự cuộn lại → bù 1 lần
+    const sl = wrapper.scrollLeft, st = wrapper.scrollTop;
+    const dx = box.left - (g.left + g.sl - sl), dy = box.top - (g.top + g.st - st);
+    sheet.style.transform = `translate(${dx / g.css}px, ${dy / g.css}px) scale(${box.k})`;
+    if (wrapper.scrollLeft === sl && wrapper.scrollTop === st) break;
+  }
+  showNoteZoomPercent(g.percent);
+  if (selectedNoteImg) updateSelectedImageOverlay();
+  window.notesInkApi?.syncCanvasSize?.(true);
+}
+
+function clearZoomPreview() {
+  clearTimeout(zoomCommitTimer);
+  if (!zoomGesture) return;
+  cancelAnimationFrame(zoomGesture.raf);
+  zoomGesture = null;
+  const sheet = document.getElementById('notePaperSheet');
+  if (sheet) sheet.style.transform = sheet.style.transformOrigin = sheet.style.willChange = '';
+}
+
+function cancelNoteZoom() {
+  if (!zoomGesture) return;
+  clearZoomPreview();
+  setNotePageZoom(currentNoteZoom, false);
+}
+
+function commitNoteZoom() {
+  const g = zoomGesture;
+  if (!g) return;
+  const box = zoomPreviewBox(g);
+  clearZoomPreview();
+  currentNoteZoom = g.percent;
+  layoutNoteSheet();
+  const wrapper = document.getElementById('notePaperWrapper');
+  const r = document.getElementById('notePaperSheet').getBoundingClientRect();
+  wrapper.scrollLeft += r.left - box.left;
+  wrapper.scrollTop += r.top - box.top;
+  setNotePageZoom(g.percent, true);
+}
+
+function commitNoteZoomSoon() {
+  clearTimeout(zoomCommitTimer);
+  zoomCommitTimer = setTimeout(commitNoteZoom, 160);
 }
 
 // Vùng xem đổi bề rộng (xoay máy, mở/đóng danh sách, toàn màn hình...) → canh lại tờ giấy cho vừa
@@ -5395,15 +5489,16 @@ window.addEventListener('resize', () => {
 
 // Zoom event listeners
 document.getElementById('noteZoomSlider')?.addEventListener('input', e => {
-  setNotePageZoom(e.target.value);
+  previewNoteZoom(Number(e.target.value));
+  commitNoteZoomSoon();
 });
 
 document.getElementById('noteZoomOutBtn')?.addEventListener('click', () => {
-  setNotePageZoom(currentNoteZoom - 10);
+  setNotePageZoom(Math.round(currentNoteZoom) - 10);
 });
 
 document.getElementById('noteZoomInBtn')?.addEventListener('click', () => {
-  setNotePageZoom(currentNoteZoom + 10);
+  setNotePageZoom(Math.round(currentNoteZoom) + 10);
 });
 
 document.getElementById('noteZoomResetBtn')?.addEventListener('click', () => {
@@ -5426,8 +5521,9 @@ document.getElementById('notePaperWrapper')?.addEventListener('wheel', e => {
     e.preventDefault();
     if (!e.deltaY) return;
     const delta = e.deltaY < 0 ? 5 : -5;
-    setNotePageZoom(currentNoteZoom + delta, true, { x: e.clientX, y: e.clientY });
-  }
+    previewNoteZoom((zoomGesture?.percent ?? currentNoteZoom) + delta, zoomGesture ? null : { x: e.clientX, y: e.clientY });
+    commitNoteZoomSoon();
+  } else commitNoteZoom(); // cuộn tiếp ngay sau khi phóng: chốt mức phóng trước đã
 }, { passive: false });
 
 // Chụm 2 ngón khi đang Gõ chữ (chế độ Viết tay đã có xử lý riêng trong notes-ink.js)
@@ -5442,6 +5538,7 @@ document.getElementById('notePaperWrapper')?.addEventListener('wheel', e => {
   wrapper.addEventListener('touchstart', e => {
     if (e.touches.length !== 2 || e.target.id === 'inkLiveCanvas') { pinch = null; return; }
     e.preventDefault();
+    commitNoteZoom();
     const p = read(e);
     pinch = { ...p, zoom: currentNoteZoom };
   }, { passive: false });
@@ -5449,15 +5546,12 @@ document.getElementById('notePaperWrapper')?.addEventListener('wheel', e => {
     if (!pinch || e.touches.length !== 2) return;
     e.preventDefault();
     const p = read(e);
-    setNotePageZoom(pinch.zoom * (p.dist / pinch.dist), false, p);
-    wrapper.scrollLeft -= p.x - pinch.x;
-    wrapper.scrollTop -= p.y - pinch.y;
-    pinch.x = p.x; pinch.y = p.y;
+    previewNoteZoom(pinch.zoom * (p.dist / pinch.dist), p);
   }, { passive: false });
   const end = e => {
     if (!pinch || e.touches.length >= 2) return;
     pinch = null;
-    setNotePageZoom(currentNoteZoom, true);
+    commitNoteZoom();
   };
   wrapper.addEventListener('touchend', end);
   wrapper.addEventListener('touchcancel', end);

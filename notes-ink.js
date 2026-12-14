@@ -31,7 +31,7 @@
   let curTool = 'fountain'; // fountain | ballpoint | pencil | highlighter | eraser | shape | lasso | text | laser
   let curColor = '#111827';
   let curSize = 4;
-  let eraserMode = 'stroke'; // stroke | partial | highlighter
+  let eraserMode = ['partial', 'lasso', 'highlighter'].find(m => m === localStorage.getItem('memoflash_eraser_mode')) || 'stroke'; // stroke | partial | highlighter | lasso (khoanh vùng)
   let shapeType = 'arrow'; // line | arrow | rect | ellipse | triangle | axis
   let palmMode = (() => {
     try {
@@ -162,24 +162,37 @@
     return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
   }
 
-  function rdp(pts, tol) {
-    if (pts.length <= 2) return pts;
-    let maxD = 0, idx = 0;
-    const end = pts.length - 1;
-    for (let i = 1; i < end; i++) {
-      const d = ptLineDist(pts[i], pts[0], pts[end]);
-      if (d > maxD) { maxD = d; idx = i; }
-    }
-    if (maxD > tol) {
-      return [...rdp(pts.slice(0, idx + 1), tol).slice(0, -1), ...rdp(pts.slice(idx), tol)];
-    }
-    return [pts[0], pts[end]];
-  }
-
-  function simplifyPoints(pts, tol = 0.45) {
+  // Bỏ bớt điểm thừa cho nhẹ dữ liệu, nhưng nét lưu lại phải Y HỆT nét vừa viết. Trước đây chỉ xét hình dáng nên nhấc bút lên
+  // là chữ "co" lại: mất lực nhấn giữa nét (nét máy mảnh đi) và góc bị gọt tròn (đường cong cắt qua điểm ở quá xa nhau).
+  const FOUNTAIN_PRESSURE = 1.15; // độ rộng nét máy = size * (0.45 + lực nhấn * 1.15)
+  function simplifyPoints(pts, size = 4, tol = 0.2) {
     const base = (pts || []).map(p => [round1(p[0]), round1(p[1]), round2(p[2] ?? 0.5)]);
     if (base.length <= 3) return base;
-    return rdp(base, tol);
+    const n = base.length, keep = new Uint8Array(n);
+    keep[0] = keep[n - 1] = 1;
+    const stack = [[0, n - 1]];
+    while (stack.length) {
+      const [from, to] = stack.pop();
+      const a = base[from], b = base[to];
+      const dx = b[0] - a[0], dy = b[1] - a[1], lenSq = dx * dx + dy * dy;
+      let maxD = 0, idx = 0;
+      for (let i = from + 1; i < to; i++) {
+        const p = base[i];
+        const t = lenSq ? clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / lenSq, 0, 1) : 0;
+        const widthErr = Math.abs(p[2] - (a[2] + (b[2] - a[2]) * t)) * size * FOUNTAIN_PRESSURE;
+        const d = Math.max(Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy)), widthErr / 2);
+        if (d > maxD) { maxD = d; idx = i; }
+      }
+      if (maxD > tol) { keep[idx] = 1; stack.push([from, idx], [idx, to]); }
+    }
+    // Góc gấp: giữ thêm 2 điểm sát bên để đường cong không cắt góc
+    const ids = [];
+    for (let i = 0; i < n; i++) if (keep[i]) ids.push(i);
+    for (let j = 1; j < ids.length - 1; j++) {
+      const i = ids[j];
+      if (ptLineDist(base[i], base[ids[j - 1]], base[ids[j + 1]]) * 0.25 > 0.3) keep[i - 1] = keep[i + 1] = 1;
+    }
+    return base.filter((_, i) => keep[i]);
   }
 
   function resamplePoints(pts, count = 48) {
@@ -511,16 +524,95 @@
         let run = [];
         for (const p of dense) {
           if (Math.hypot(p[0] - x, p[1] - y) <= hitR) {
-            if (run.length >= 2) next.push({ ...s, id: uidShort('s'), pts: simplifyPoints(run, 0.35) });
+            if (run.length >= 2) next.push({ ...s, id: uidShort('s'), pts: simplifyPoints(run, s.size) });
             run = [];
           } else {
             run.push(p);
           }
         }
-        if (run.length >= 2) next.push({ ...s, id: uidShort('s'), pts: simplifyPoints(run, 0.35) });
+        if (run.length >= 2) next.push({ ...s, id: uidShort('s'), pts: simplifyPoints(run, s.size) });
       }
     }
     if (changed) ink.strokes = next;
+    return changed;
+  }
+
+  // Hình khối → đường viền gồm nhiều điểm, để cắt được theo vùng khoanh
+  function shapeOutline(s) {
+    if (s.shape === 'polygon' && s.pts?.length) return [...s.pts, s.pts[0]];
+    if (s.shape === 'polyline') return s.pts || [];
+    const { x1, y1, x2, y2 } = s;
+    if (s.shape === 'rect') return [[x1, y1], [x2, y1], [x2, y2], [x1, y2], [x1, y1]];
+    if (s.shape === 'triangle') {
+      const top = Math.min(y1, y2), bot = Math.max(y1, y2);
+      return [[(x1 + x2) / 2, top], [Math.max(x1, x2), bot], [Math.min(x1, x2), bot], [(x1 + x2) / 2, top]];
+    }
+    if (s.shape === 'ellipse') {
+      const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, rx = Math.abs(x2 - x1) / 2, ry = Math.abs(y2 - y1) / 2;
+      return Array.from({ length: 73 }, (_, i) => [cx + rx * Math.cos(i * Math.PI / 36), cy + ry * Math.sin(i * Math.PI / 36)]);
+    }
+    if (s.shape === 'axis') { // 2 trục: chỉ dùng để xem phần lớn hình có nằm trong vùng khoanh không
+      const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+      return [[x1, cy], [x2, cy], [cx, cy], [cx, y1], [cx, y2]];
+    }
+    return [[x1, y1], [x2, y2]];
+  }
+
+  function densify(pts, step) {
+    const out = [];
+    pts.forEach((p, i) => {
+      if (i > 0) {
+        const q = pts[i - 1], n = Math.ceil(Math.hypot(p[0] - q[0], p[1] - q[1]) / step);
+        for (let k = 1; k < n; k++) {
+          const t = k / n, a = q[2] ?? 0.5, b = p[2] ?? 0.5;
+          out.push([q[0] + (p[0] - q[0]) * t, q[1] + (p[1] - q[1]) * t, a + (b - a) * t]);
+        }
+      }
+      out.push(p);
+    });
+    return out;
+  }
+
+  // Tẩy khoanh vùng: phần nào của nét nằm trong vùng thì mất, phần ngoài giữ nguyên.
+  // Mũi tên / hệ trục không cắt đôi được: mất cả hình nếu quá nửa nằm trong vùng. Ô chữ: mất nếu tâm ô nằm trong vùng.
+  function eraseInRegion(ink, poly) {
+    if (!ink || !Array.isArray(poly) || poly.length < 3) return false;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    poly.forEach(([x, y]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+    const inside = p => p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1 && pointInPoly(p[0], p[1], poly);
+    let changed = false;
+    const next = [];
+    for (const s of ink.strokes || []) {
+      const isShape = s.kind === 'shape';
+      const dense = densify(isShape ? shapeOutline(s) : (s.pts || []), 1.5);
+      const hit = dense.map(inside), hits = hit.filter(Boolean).length;
+      if (!hits) { next.push(s); continue; }
+      if (s.shape === 'arrow' || s.shape === 'axis') {
+        if (hits * 2 >= dense.length) changed = true; else next.push(s);
+        continue;
+      }
+      changed = true;
+      let run = [];
+      const flush = () => {
+        if (run.length >= 2) {
+          const pts = simplifyPoints(run, s.size);
+          next.push(isShape
+            ? { id: uidShort('s'), kind: 'shape', shape: 'polyline', pts, color: s.color, size: s.size, ...(s.tool ? { tool: s.tool } : {}) }
+            : { ...s, id: uidShort('s'), pts });
+        }
+        run = [];
+      };
+      dense.forEach((p, i) => { if (hit[i]) flush(); else run.push(p); });
+      flush();
+    }
+    const layer = $('inkTextOverlay'), { scale } = sheetMetrics();
+    const texts = (ink.texts || []).filter(t => {
+      const el = layer?.querySelector(`.ink-text-box[data-tb-id="${t.id}"]`);
+      const h = el?.offsetHeight ? el.offsetHeight / (scale || 1) : (t.size || 16) * 1.6;
+      return !inside([t.x + clamp(t.w || 260, 80, INK_W) / 2, t.y + h / 2]);
+    });
+    if (texts.length !== (ink.texts || []).length) changed = true;
+    if (changed) { ink.strokes = next; ink.texts = texts; }
     return changed;
   }
 
@@ -687,12 +779,17 @@
     } else if (s.tool === 'fountain' && pts.length > 1) {
       for (let i = 1; i < pts.length; i++) {
         const a = pts[i - 1], b = pts[i];
-        const pMid = ((a[2] ?? 0.5) + (b[2] ?? 0.5)) / 2;
-        ctx.lineWidth = Math.max(1, (s.size || 4) * (0.45 + pMid * 1.15));
-        ctx.beginPath();
-        ctx.moveTo(a[0], a[1]);
-        ctx.lineTo(b[0], b[1]);
-        ctx.stroke();
+        const pa = a[2] ?? 0.5, pb = b[2] ?? 0.5, size = s.size || 4;
+        // Lực nhấn đổi nhiều giữa 2 điểm → chia nhỏ để nét to dần / nhỏ dần đều thay vì nhảy bậc
+        const steps = clamp(Math.ceil(Math.abs(pb - pa) * size * FOUNTAIN_PRESSURE / 0.4), 1, 10);
+        for (let k = 0; k < steps; k++) {
+          const t0 = k / steps, t1 = (k + 1) / steps;
+          ctx.lineWidth = Math.max(1, size * (0.45 + (pa + (pb - pa) * (t0 + t1) / 2) * FOUNTAIN_PRESSURE));
+          ctx.beginPath();
+          ctx.moveTo(a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0);
+          ctx.lineTo(a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1);
+          ctx.stroke();
+        }
       }
       ctx.restore();
       return;
@@ -822,13 +919,14 @@
     return { w, h, visTop: Math.min(visTop, h), visBottom, top, bottom, res };
   }
 
-  function syncCanvasSize() {
+  function syncCanvasSize(zooming = false) {
     const main = $('inkMainCanvas');
     const live = $('inkLiveCanvas');
     if (!main || !live || !$('noteInkOverlay')) return;
     const m = measureView();
     const covered = view.w === m.w && view.sheetH === m.h && view.top <= m.visTop && view.top + view.h >= m.visBottom;
     clearTimeout(resTimer);
+    if (covered && zooming) return; // đang chụm tay: để card đồ họa kéo giãn, dừng tay mới vẽ lại cho nét
     if (covered) {
       // Đang chụm/kéo thanh thu phóng: chỉ vẽ lại cho nét khi đã dừng tay
       if (Math.abs(view.res - m.res) / m.res > 0.04) resTimer = setTimeout(() => { placeCanvases(measureView()); paintStrokes(); redrawLive(); }, 140);
@@ -915,10 +1013,10 @@
       else if (drawing.kind === 'shape') drawShape(ctx, drawing.shape, darkPaper);
       else if (drawing.kind === 'lasso' && drawing.poly.length > 1) {
         ctx.save();
-        ctx.strokeStyle = '#7c6ff7';
+        ctx.strokeStyle = drawing.erase ? '#ef4444' : '#7c6ff7';
         ctx.lineWidth = 2.5;
         ctx.setLineDash([8, 6]);
-        ctx.fillStyle = 'rgba(124, 111, 247, 0.08)';
+        ctx.fillStyle = drawing.erase ? 'rgba(239, 68, 68, 0.12)' : 'rgba(124, 111, 247, 0.08)';
         ctx.beginPath();
         ctx.moveTo(drawing.poly[0][0], drawing.poly[0][1]);
         for (let i = 1; i < drawing.poly.length; i++) ctx.lineTo(drawing.poly[i][0], drawing.poly[i][1]);
@@ -1346,6 +1444,7 @@
       clearTimeout(holdSnapTimer);
       if (drawing && drawing.pointerId !== e.pointerId) { drawing = null; redrawLive(); }
       panState = null;
+      bridge()?.commitNoteZoom?.();
       pinchState = {
         startDist: Math.hypot(tPtrs[1].x - tPtrs[0].x, tPtrs[1].y - tPtrs[0].y) || 1,
         startZoom: bridge()?.getNotePageZoom?.() || 100,
@@ -1397,6 +1496,12 @@
       return;
     }
 
+    if (curTool === 'eraser' && eraserMode === 'lasso') {
+      drawing = { kind: 'lasso', erase: true, pointerId: e.pointerId, poly: [[pt.x, pt.y]] };
+      redrawLive();
+      return;
+    }
+
     if (curTool === 'eraser') {
       pushUndoSnapshot(note);
       drawing = { kind: 'erase', pointerId: e.pointerId, modified: eraseAt(ink, pt.x, pt.y, Math.max(12, curSize * 2.5)) };
@@ -1443,15 +1548,10 @@
 
     const tPtrs = touchPointers();
     if (pinchState && tPtrs.length >= 2) {
-      const vp = $('notePaperWrapper');
       const dist = Math.hypot(tPtrs[1].x - tPtrs[0].x, tPtrs[1].y - tPtrs[0].y) || 1;
       const midX = (tPtrs[0].x + tPtrs[1].x) / 2, midY = (tPtrs[0].y + tPtrs[1].y) / 2;
       pinchState.moved += Math.abs(dist - pinchState.startDist) + Math.hypot(midX - pinchState.lastMidX, midY - pinchState.lastMidY);
-      bridge()?.setNotePageZoom?.(pinchState.startZoom * (dist / pinchState.startDist), false, { x: midX, y: midY });
-      if (vp) {
-        vp.scrollLeft -= midX - pinchState.lastMidX;
-        vp.scrollTop -= midY - pinchState.lastMidY;
-      }
+      bridge()?.previewNoteZoom?.(pinchState.startZoom * (dist / pinchState.startDist), { x: midX, y: midY });
       pinchState.lastMidX = midX;
       pinchState.lastMidY = midY;
       return;
@@ -1558,8 +1658,9 @@
     if (pinchState) {
       if (touchPointers().length === 0) {
         if (Date.now() - pinchState.startTime < 260 && pinchState.moved < 24) {
+          bridge()?.cancelNoteZoom?.();
           if (undo() && typeof showToast === 'function') showToast('↩ Hoàn tác (chạm 2 ngón)', 'info');
-        } else bridge()?.setNotePageZoom?.(bridge().getNotePageZoom?.(), true); // nhớ mức phóng (trước đây mở ghi chú khác là mất)
+        } else bridge()?.commitNoteZoom?.();
         pinchState = null;
       }
       return;
@@ -1576,7 +1677,7 @@
 
     if (drawing.kind === 'stroke') {
       pushUndoSnapshot(note);
-      drawing.stroke.pts = simplifyPoints(drawing.stroke.pts, 0.45);
+      drawing.stroke.pts = simplifyPoints(drawing.stroke.pts, drawing.stroke.size);
       ink.strokes.push(drawing.stroke);
       const maxY = Math.max(...drawing.stroke.pts.map(p => p[1]));
       drawing = null;
@@ -1608,6 +1709,17 @@
       if (!drawing.modified && h.undo.length) h.undo.pop();
       else if (drawing.modified) scheduleSave();
       drawing = null;
+      updateToolbarButtons();
+      return;
+    }
+
+    if (drawing.kind === 'lasso' && drawing.erase) {
+      const poly = drawing.poly;
+      drawing = null;
+      pushUndoSnapshot(note);
+      if (eraseInRegion(ink, poly)) { redrawMain(); scheduleSave(); }
+      else histFor(note.id).undo.pop(); // không tẩy được gì → đừng để lại một bước hoàn tác rỗng
+      redrawLive();
       updateToolbarButtons();
       return;
     }
@@ -2177,7 +2289,10 @@
     $('inkColorSwatches')?.addEventListener('input', e => {
       if (e.target?.id === 'inkCustomColorInput') { curColor = e.target.value; renderFavPens(); }
     });
-    $('inkEraserMode')?.addEventListener('change', e => { eraserMode = e.target.value; });
+    $('inkEraserMode')?.addEventListener('change', e => {
+      eraserMode = e.target.value;
+      try { localStorage.setItem('memoflash_eraser_mode', eraserMode); } catch {}
+    });
     $('inkShapeType')?.addEventListener('change', e => { shapeType = e.target.value; });
 
     $('inkPalmBtn')?.addEventListener('click', () => {
@@ -2314,7 +2429,7 @@
     createFreeTextBox,
     undo,
     redo,
-    simplifyPoints,
+    simplifyPoints, eraseInRegion,
     detectAutoShape,
     eraseAt,
     selectByLasso,
