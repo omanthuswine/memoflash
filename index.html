@@ -214,6 +214,11 @@
           <span class="mode-name">Nhập đáp án</span>
           <span class="mode-desc">Active recall – gõ câu trả lời</span>
         </button>
+        <button class="mode-btn" data-mode="write">
+          <span class="mode-icon">✍️</span>
+          <span class="mode-name">Viết tay</span>
+          <span class="mode-desc">Viết bằng bút / chuột &amp; nhận diện chữ</span>
+        </button>
         <button class="mode-btn" data-mode="quiz">
           <span class="mode-icon">🎯</span>
           <span class="mode-name">Trắc nghiệm</span>
@@ -222,14 +227,14 @@
         <button class="mode-btn" data-mode="mixed">
           <span class="mode-icon">🔀</span>
           <span class="mode-name">Hỗn hợp</span>
-          <span class="mode-desc">Kết hợp cả 3 chế độ</span>
+          <span class="mode-desc">Kết hợp các chế độ</span>
         </button>
       </div>
       <div class="study-direction-wrap" id="studyDirectionWrap" style="margin-top:1rem;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:.85rem 1.25rem;">
-        <label style="font-size:.85rem;font-weight:600;color:var(--text);display:block;margin-bottom:.5rem;">Hướng học (Câu hỏi & Đáp án) – áp dụng cho Nhập đáp án & Trắc nghiệm:</label>
+        <label style="font-size:.85rem;font-weight:600;color:var(--text);display:block;margin-bottom:.5rem;">Hướng học (Câu hỏi &amp; Đáp án) – áp dụng cho Nhập đáp án, Viết tay &amp; Trắc nghiệm:</label>
         <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
-          <button class="btn btn-sm btn-ghost study-direction-btn selected" data-direction="back-to-front">🇻🇳 Nhìn nghĩa ➔ 🇬🇧 Gõ tiếng Anh (Khuyên dùng)</button>
-          <button class="btn btn-sm btn-ghost study-direction-btn" data-direction="front-to-back">🇬🇧 Nhìn tiếng Anh ➔ 🇻🇳 Gõ nghĩa</button>
+          <button class="btn btn-sm btn-ghost study-direction-btn selected" data-direction="back-to-front">🇻🇳 Nhìn nghĩa ➔ 🇬🇧 Trả lời tiếng Anh (Khuyên dùng)</button>
+          <button class="btn btn-sm btn-ghost study-direction-btn" data-direction="front-to-back">🇬🇧 Nhìn tiếng Anh ➔ 🇻🇳 Trả lời nghĩa</button>
         </div>
       </div>
       <div class="mode-actions">
@@ -330,6 +335,72 @@
               <button class="rating-btn rating-good" data-rating="3">✅ Đúng rồi</button>
             </div>
             <p class="flip-hint">Phím <kbd>Enter</kbd> = theo gợi ý · <kbd>1</kbd> Sai · <kbd>3</kbd> Đúng</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- WRITE MODE (study-write.js) -->
+      <div id="writeModeArea" class="hidden">
+        <div class="write-card-wrap">
+          <div class="type-direction-bar write-top-bar">
+            <span class="type-direction-label" id="writeDirectionLabel">🇻🇳 Nhìn nghĩa ➔ 🇬🇧 Viết tiếng Anh</span>
+            <div class="write-top-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="writeLangToggleBtn" title="Ngôn ngữ nhận diện chữ viết tay">🌐 EN</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="writeSwitchDirectionBtn" title="Đổi chiều câu hỏi và đáp án">⇄ Đổi chiều</button>
+            </div>
+          </div>
+          <div class="type-question-card write-question-card">
+            <div class="card-side-label" id="writeSideLabel">Nghĩa tiếng Việt</div>
+            <div class="card-content" id="writeCardFront"></div>
+            <div class="write-hint-bar hidden" id="writeHintDisplay"></div>
+          </div>
+
+          <div class="write-pad-section" id="writeInputWrap">
+            <div class="write-toolbar">
+              <button type="button" class="btn btn-ghost btn-sm" id="writeUndoBtn" title="Hoàn tác nét vừa viết (Ctrl+Z)">↩ Hoàn tác</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="writeClearBtn" title="Xóa bảng viết">🗑️ Xóa</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="writeHintBtn" title="Gợi ý từng chữ cái">💡 Gợi ý</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="writePalmBtn" aria-pressed="false" title="Chỉ nhận bút cảm ứng (chống tì tay trên máy tính bảng)">✋ Chống tì tay</button>
+              <span class="write-status-pill" id="writeStatusPill">✍️ Viết đáp án vào khung dưới</span>
+            </div>
+
+            <div class="write-canvas-shell" id="writeCanvasShell">
+              <canvas id="writePadCanvas"></canvas>
+              <div class="write-canvas-placeholder" id="writeCanvasPlaceholder">Viết chữ bằng bút hoặc chuột vào đây...</div>
+            </div>
+
+            <div class="write-recognition-bar">
+              <div class="write-recognized-row">
+                <span class="write-recognized-label">Nhận diện:</span>
+                <input class="write-recognized-input" id="writeRecognizedInput" placeholder="Chữ nhận diện sẽ hiện ở đây (có thể sửa tay)..." autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="write-candidates" id="writeCandidates"></div>
+            </div>
+
+            <div class="write-submit-row">
+              <button type="button" class="btn btn-ghost" id="writeRevealBtn" title="Xem đáp án để tự đối chiếu (dùng khi ngoại tuyến)">👀 Tự đối chiếu</button>
+              <button type="button" class="btn btn-primary" id="writeSubmitBtn">✅ Kiểm tra ↵</button>
+            </div>
+          </div>
+
+          <div class="type-result-wrap hidden" id="writeResultWrap">
+            <div class="type-match-badge" id="writeMatchBadge"></div>
+            <div class="write-snapshot-wrap hidden" id="writeSnapshotWrap">
+              <span class="type-row-label">Chữ bạn viết:</span>
+              <img id="writeSnapshotImg" alt="Chữ viết tay của bạn" />
+            </div>
+            <div class="type-comparison">
+              <div class="type-row"><span class="type-row-label">Nhận diện:</span><span class="type-row-value" id="writeYourAnswer"></span></div>
+              <div class="type-row"><span class="type-row-label">Đáp án đúng:</span><span class="type-row-value type-correct" id="writeCorrectAnswer"></span></div>
+            </div>
+            <div class="card-example-display hidden" id="writeExampleDisplay"></div>
+            <div class="write-rate-buttons">
+              <button class="rating-btn rating-again" data-rating="1">❌ Quên / Sai</button>
+              <button class="rating-btn rating-hard" data-rating="2">😓 Khó</button>
+              <button class="rating-btn rating-good" data-rating="3">🙂 Đúng</button>
+              <button class="rating-btn rating-easy" data-rating="4">😄 Dễ</button>
+            </div>
+            <p class="flip-hint">Phím <kbd>Enter</kbd> = theo gợi ý · <kbd>1</kbd> Quên · <kbd>2</kbd> Khó · <kbd>3</kbd> Đúng · <kbd>4</kbd> Dễ</p>
           </div>
         </div>
       </div>
@@ -1773,6 +1844,7 @@
 <div class="toast-container" id="toastContainer"></div>
 <script src="vendor/katex/katex.min.js"></script>
 <script src="app.js"></script>
+<script src="study-write.js"></script>
 <script src="notes-organizer.js"></script>
 <script src="notes-ink.js"></script>
 <script src="focus.js"></script>

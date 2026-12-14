@@ -3541,7 +3541,7 @@ function startStudySession(deckIds, mode, queue) {
     ratings: new Map(), // cardId → lần chấm trong buổi này (để chấm lại thì thay kết quả cũ)
   };
 
-  const modeBadges = { flip: '🃏 Lật thẻ', type: '⌨️ Nhập đáp án', quiz: '🎯 Trắc nghiệm', mixed: '🔀 Hỗn hợp' };
+  const modeBadges = { flip: '🃏 Lật thẻ', type: '⌨️ Nhập đáp án', write: '✍️ Viết tay', quiz: '🎯 Trắc nghiệm', mixed: '🔀 Hỗn hợp' };
   document.getElementById('studyModeBadge').textContent = modeBadges[mode] || '';
 
   document.getElementById('studySetup').classList.add('hidden');
@@ -3550,6 +3550,7 @@ function startStudySession(deckIds, mode, queue) {
   document.getElementById('sessionComplete').classList.add('hidden');
   document.getElementById('flipModeArea').classList.remove('hidden');
   document.getElementById('typeModeArea').classList.add('hidden');
+  document.getElementById('writeModeArea')?.classList.add('hidden');
   document.getElementById('quizModeArea').classList.add('hidden');
   document.getElementById('ratingPanel').classList.add('hidden');
 
@@ -3641,11 +3642,13 @@ function showStudyCard(index) {
   // Hide all mode areas first
   document.getElementById('flipModeArea').classList.add('hidden');
   document.getElementById('typeModeArea').classList.add('hidden');
+  document.getElementById('writeModeArea')?.classList.add('hidden');
   document.getElementById('quizModeArea').classList.add('hidden');
   document.getElementById('ratingPanel').classList.add('hidden');
 
   if (studyState.currentCardMode === 'flip') showFlipCard(card);
   else if (studyState.currentCardMode === 'type') showTypeCard(card);
+  else if (studyState.currentCardMode === 'write' && window.MemoWriteStudy) window.MemoWriteStudy.showCard(card);
   else if (studyState.currentCardMode === 'quiz') showQuizCard(card);
 }
 
@@ -4173,7 +4176,8 @@ document.addEventListener('keydown', e => {
   // Đang mở cửa sổ (vd. sửa thẻ) → phím bấm thuộc về cửa sổ đó, không lật/chấm thẻ phía sau
   if (document.querySelector('.modal-overlay:not(.hidden)')) return;
 
-  const inTypeInput = document.activeElement === document.getElementById('typeAnswerInput');
+  const inTypeInput = document.activeElement === document.getElementById('typeAnswerInput')
+    || document.activeElement === document.getElementById('writeRecognizedInput');
   const isTyping = (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA'));
 
   // Quick Card Navigation via Arrow keys:
@@ -4231,6 +4235,27 @@ document.addEventListener('keydown', e => {
       e.preventDefault();
       document.querySelector(`#typeResultWrap .rating-btn[data-rating="${key}"]`)?.click();
       return;
+    }
+  }
+  // Viết tay – Ctrl+Z hoàn tác nét, Enter kiểm tra / chấm điểm, 1–4 chấm điểm
+  if (studyState.currentCardMode === 'write' && !isTyping) {
+    if (!studyState.isAnswerShown && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      window.MemoWriteStudy?.undo();
+      return;
+    }
+    if (!studyState.isAnswerShown && e.key === 'Enter') {
+      e.preventDefault();
+      window.MemoWriteStudy?.checkAnswer();
+      return;
+    }
+    if (studyState.isAnswerShown) {
+      const key = e.key === 'Enter' ? String(studyState.typeSuggestedRating || 3) : e.key;
+      if (['1', '2', '3', '4'].includes(key)) {
+        e.preventDefault();
+        document.querySelector(`#writeResultWrap .rating-btn[data-rating="${key}"]`)?.click();
+        return;
+      }
     }
   }
   // Trắc nghiệm: 1–4 chọn đáp án, Enter = câu tiếp theo
