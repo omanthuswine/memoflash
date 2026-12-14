@@ -20,6 +20,10 @@
     quoteLang: 'mix', chart: '7',
     blockEnabled: true, blockOpenTabs: true,
     blockSites: ['facebook.com', 'youtube.com', 'tiktok.com', 'instagram.com'],
+    blockSchedule: { enabled: true, entries: [ // giờ hành chính
+      { id: 'work-am', name: 'Làm việc', days: [1, 2, 3, 4, 5], from: '08:00', to: '12:00' },
+      { id: 'work-pm', name: 'Làm việc', days: [1, 2, 3, 4, 5], from: '13:00', to: '17:00' },
+    ] },
   };
   const PHASE_NAME = { focus: 'Tập trung', short: 'Giải lao ngắn', long: 'Giải lao dài' };
   const WEEKDAY = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -29,7 +33,7 @@
   function cfg() {
     const cur = db.settings.focus;
     if (!cur || Object.keys(DEFAULTS).some(k => !(k in cur))) {
-      db.settings.focus = { ...DEFAULTS, ...(cur || {}) };
+      db.settings.focus = { ...JSON.parse(JSON.stringify(DEFAULTS)), ...(cur || {}) }; // bản sao: thêm/xóa trang không được sửa vào giá trị mặc định
       delete db.settings.focus.readLang; // bản đầu: bài đọc Wikipedia tiếng Anh (dài) → nay mặc định bài AI tiếng Việt
     }
     return db.settings.focus;
@@ -856,7 +860,9 @@
 
   // ─────────────────────────── Chặn web gây xao nhãng (Extension) ───────────────────────────
   const BLOCKER_SUGGEST = ['threads.net', 'x.com', 'reddit.com', 'shopee.vn', 'twitch.tv'];
+  const BLOCKER_VERSION = '1.1.0'; // bản tiện ích đầu tiên biết chặn theo lịch
   let blockerConnected = false;
+  let blockerOutdated = false;
   let lastBlockSig = '';
   let blockerGuideInit = false;
 
@@ -901,7 +907,79 @@
       phase: T.phase,
       endsAt,
       remainingMs,
+      schedule: { enabled: Boolean(ready && c.blockEnabled && c.blockSchedule.enabled), entries: c.blockSchedule.entries },
     };
+  }
+
+  // ── Chặn theo khung giờ (giờ làm việc, giờ học) – tiện ích tự canh giờ, không cần mở MemoFlash ──
+  const SCHEDULE_PRESETS = {
+    work: () => [{ name: 'Làm việc', days: [1, 2, 3, 4, 5], from: '08:00', to: '12:00' }, { name: 'Làm việc', days: [1, 2, 3, 4, 5], from: '13:00', to: '17:00' }],
+    study: () => [{ name: 'Học tập', days: [0, 1, 2, 3, 4, 5, 6], from: '20:00', to: '22:00' }],
+  };
+  const scheduleNow = () => window.memoBlockSchedule?.status({ ...cfg().blockSchedule, enabled: cfg().blockEnabled && cfg().blockSchedule.enabled })
+    || { active: false };
+
+  function renderSchedule() {
+    const list = $('blockScheduleList');
+    if (!list) return;
+    const { enabled, entries } = cfg().blockSchedule;
+    $('blockScheduleToggle').checked = enabled;
+    $('blockScheduleBody').classList.toggle('hidden', !enabled);
+    list.innerHTML = entries.map(e => `
+      <div class="sched-row" data-sched="${escHtml(e.id)}">
+        <input class="form-input sched-name" data-sched-field="name" maxlength="30" value="${escHtml(e.name)}" aria-label="Tên khung giờ" />
+        <span class="sched-time"><input type="time" class="form-input" data-sched-field="from" value="${escHtml(e.from)}" aria-label="Từ" /> – <input type="time" class="form-input" data-sched-field="to" value="${escHtml(e.to)}" aria-label="Đến" /></span>
+        <span class="sched-days">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" data-sched-day="${d}" class="${e.days.includes(d) ? 'active' : ''}" aria-pressed="${e.days.includes(d)}">${WEEKDAY[d]}</button>`).join('')}</span>
+        <button type="button" class="sched-del" data-sched-del title="Xóa khung giờ này" aria-label="Xóa khung giờ">✕</button>
+      </div>`).join('') || '<p class="focus-muted">Chưa có khung giờ nào — bấm nút bên dưới để thêm.</p>';
+  }
+
+  function saveSchedule(rerender = true) {
+    saveDB();
+    if (rerender) renderSchedule();
+    renderBlockerUI();
+    syncBlocker(true);
+  }
+
+  function bindSchedule() {
+    const sched = () => cfg().blockSchedule;
+    const find = el => sched().entries.find(e => e.id === el.closest('[data-sched]')?.dataset.sched);
+    $('blockScheduleToggle')?.addEventListener('change', e => { sched().enabled = e.target.checked; saveSchedule(); });
+    $('blockScheduleAdd')?.addEventListener('click', e => {
+      const preset = SCHEDULE_PRESETS[e.target.closest('[data-sched-add]')?.dataset.schedAdd];
+      if (!preset) return;
+      const same = (a, b) => a.from === b.from && a.to === b.to && String(a.days) === String(b.days);
+      const add = preset().filter(p => !sched().entries.some(x => same(x, p)));
+      if (!add.length) { showToast('Khung giờ này đã có trong lịch', 'info'); return; }
+      sched().entries.push(...add.map(p => ({ id: uid(), ...p })));
+      saveSchedule();
+    });
+    $('blockScheduleList')?.addEventListener('click', e => {
+      const entry = find(e.target);
+      if (!entry) return;
+      const day = e.target.closest('[data-sched-day]');
+      if (day) {
+        const d = Number(day.dataset.schedDay);
+        entry.days = entry.days.includes(d) ? entry.days.filter(x => x !== d) : [...entry.days, d].sort();
+        const on = entry.days.includes(d);
+        day.classList.toggle('active', on);
+        day.setAttribute('aria-pressed', on);
+        saveSchedule(false);
+      } else if (e.target.closest('[data-sched-del]')) {
+        sched().entries = sched().entries.filter(x => x !== entry);
+        saveSchedule();
+      }
+    });
+    $('blockScheduleList')?.addEventListener('change', e => {
+      const entry = find(e.target), field = e.target.dataset.schedField;
+      if (!entry || !field) return;
+      const val = e.target.value.trim();
+      const bad = field !== 'name' && (!val || val === entry[field === 'from' ? 'to' : 'from']);
+      if (bad) { showToast('Giờ bắt đầu và kết thúc phải khác nhau', 'warning'); e.target.value = entry[field]; return; }
+      entry[field] = val;
+      saveSchedule(false);
+    });
+    setInterval(() => { if (ready && viewVisible()) renderBlockerUI(); }, 30000); // qua giờ chặn thì nhãn trạng thái đổi theo
   }
 
   const isLocalHost = () => {
@@ -953,7 +1031,7 @@
         wrap.classList.toggle('is-locked', strictLock);
         wrap.title = strictLock
           ? '🔒 Đang khóa cho tới khi hết phiên Pomodoro'
-          : 'Bật / tắt tự động chặn web khi đồng hồ tập trung đang chạy';
+          : 'Bật / tắt toàn bộ phần chặn web';
       }
     }
     if ($('blockerOpenTabs')) $('blockerOpenTabs').checked = c.blockOpenTabs !== false;
@@ -961,10 +1039,13 @@
     const badge = $('blockerStatusBadge');
     const isBlocking = Boolean(c.blockEnabled && inSession() && T.phase === 'focus' && c.blockSites.length > 0);
     const isPaused = isBlocking && !T.running;
+    const sched = c.blockSites.length ? scheduleNow() : { active: false };
+    const bySchedule = !isBlocking && sched.active;
+    $('blockerOutdated')?.classList.toggle('hidden', !(blockerConnected && blockerOutdated));
     if (badge) {
-      badge.classList.toggle('connected', blockerConnected && !isBlocking);
-      badge.classList.toggle('blocking', blockerConnected && isBlocking && !strictLock);
-      badge.classList.toggle('locked', blockerConnected && isBlocking && strictLock);
+      badge.classList.toggle('connected', blockerConnected && !isBlocking && !bySchedule && !blockerOutdated);
+      badge.classList.toggle('blocking', blockerConnected && ((isBlocking && !strictLock) || (bySchedule && !blockerOutdated)));
+      badge.classList.toggle('locked', blockerConnected && ((isBlocking && strictLock) || (!isBlocking && blockerOutdated)));
       badge.textContent = !blockerConnected
         ? '⚪ Chưa cài tiện ích'
         : isBlocking && strictLock && isPaused
@@ -975,7 +1056,11 @@
               ? `⏸ Tạm dừng · vẫn chặn ${c.blockSites.length} trang`
               : isBlocking
                 ? `🟢 Đang chặn ${c.blockSites.length} trang`
-                : '🟢 Đã kết nối';
+                : blockerOutdated
+                  ? '🟠 Cần tải lại tiện ích'
+                  : bySchedule
+                    ? `🕗 Chặn tới ${new Date(sched.endsAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
+                    : '🟢 Đã kết nối';
     }
 
     const guide = $('blockerGuide');
@@ -1032,6 +1117,7 @@
     if (typeof location === 'undefined' || e.source !== window || e.origin !== location.origin || !e.data) return;
     if (e.data.type === 'MEMOFLASH_BLOCKER_READY') {
       blockerConnected = true;
+      blockerOutdated = String(e.data.version || '0').localeCompare(BLOCKER_VERSION, 'en', { numeric: true }) < 0;
       renderBlockerUI();
       syncBlocker(true);
     }
@@ -1061,6 +1147,7 @@
     $('focusDueCount').textContent = due ? `(${due})` : '';
     renderStats();
     renderTimerUI();
+    if (!$('blockScheduleList')?.contains(document.activeElement)) renderSchedule();
     renderBlockerUI();
     window.renderFocusPlan?.(); // bảng Kế hoạch + Nguyên tắc (focus-plan.js)
   }
@@ -1261,6 +1348,7 @@
     saveDB();
     syncBlocker(true);
   });
+  bindSchedule();
   $('blockerForm')?.addEventListener('submit', e => {
     e.preventDefault();
     const inp = $('blockerSiteInput');

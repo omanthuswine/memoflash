@@ -9,14 +9,18 @@
     const box = $('statusBox');
     box.classList.toggle('on', active);
     $('statusTitle').textContent = !active
-      ? '⏸ Chưa chặn (đang nghỉ / chưa bấm giờ)'
+      ? '⏸ Chưa chặn (ngoài giờ / chưa bấm giờ)'
+      : state.mode === 'schedule'
+        ? `🕗 Đang chặn theo giờ (${domains.length} trang)`
       : paused
         ? `⏸ Đang tạm dừng — vẫn chặn ${domains.length} trang`
         : strict
           ? `🔒 Đang khóa Pomodoro (${domains.length} trang)`
           : `🛡️ Đang chặn ${domains.length} trang web`;
     $('statusSub').textContent = !active
-      ? 'Bấm ▶ Bắt đầu ở Góc học tập để tự động chặn.'
+      ? 'Bấm ▶ Bắt đầu ở Góc học tập để chặn ngay, hoặc đặt lịch chặn theo giờ ở đó.'
+      : state.mode === 'schedule'
+        ? `${state.label || 'Khung giờ'} · tới ${new Date(state.endsAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
       : strict
         ? (state.label ? `${state.label} · Hoàn thành hết phiên mới mở khóa` : 'Hoàn thành hết phiên Pomodoro để mở khóa')
         : (state.label ? `Đang học: ${state.label}` : 'Đồng hồ tập trung đang chạy');

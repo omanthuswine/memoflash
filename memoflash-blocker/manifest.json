@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "MemoFlash Focus Blocker",
-  "version": "1.0.0",
-  "description": "Tự động chặn Facebook, YouTube, TikTok, Instagram... khi đồng hồ tập trung MemoFlash đang chạy.",
+  "version": "1.1.0",
+  "description": "Tự động chặn Facebook, YouTube, TikTok, Instagram... trong giờ làm việc, giờ học hoặc khi đồng hồ tập trung MemoFlash đang chạy.",
   "permissions": [
     "declarativeNetRequest",
     "declarativeNetRequestWithHostAccess",

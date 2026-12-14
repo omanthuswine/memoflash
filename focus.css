@@ -391,6 +391,21 @@
   cursor: pointer; user-select: none; margin-bottom: .5rem;
 }
 .blocker-opt input { accent-color: var(--primary); cursor: pointer; }
+.sched-box { margin: .35rem 0 .6rem; padding: .65rem .75rem; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); }
+.sched-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; cursor: pointer; font-size: .84rem; }
+.sched-head small { display: block; margin-top: .1rem; font-size: .75rem; color: var(--text-2); line-height: 1.4; }
+.sched-head .toggle { flex: none; }
+.sched-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .6rem 0; border-bottom: 1px solid var(--border); }
+.sched-row .form-input { padding: .3rem .45rem; font-size: .8rem; width: auto; }
+.sched-row .sched-name { flex: 1 1 90px; min-width: 80px; }
+.sched-time { display: inline-flex; align-items: center; gap: .3rem; color: var(--text-2); }
+.sched-del { background: none; border: none; color: var(--text-3); cursor: pointer; font-size: .85rem; padding: .35rem .45rem; }
+.sched-del:hover { color: var(--danger); }
+.sched-days { display: flex; gap: .25rem; flex: 1 1 250px; }
+.sched-days button { flex: 1; max-width: 44px; padding: .28rem 0; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text-3); font: inherit; font-size: .72rem; font-weight: 600; cursor: pointer; }
+.sched-days button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+#blockScheduleAdd { margin: .6rem 0 0; }
+.sched-warn { font-size: .8rem; line-height: 1.5; color: var(--accent-orange); margin: 0 0 .6rem; }
 .blocker-guide {
   margin-top: .5rem; padding: .6rem .75rem; border-radius: var(--radius-sm);
   background: var(--surface-2); border: 1px solid var(--border); font-size: .8rem; color: var(--text-2);

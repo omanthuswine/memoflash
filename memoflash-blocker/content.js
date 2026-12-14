@@ -2,7 +2,7 @@
   const origin = window.location.origin;
 
   function announceReady() {
-    window.postMessage({ type: 'MEMOFLASH_BLOCKER_READY', version: '1.0.0' }, origin);
+    window.postMessage({ type: 'MEMOFLASH_BLOCKER_READY', version: chrome.runtime.getManifest().version }, origin);
   }
 
   announceReady();

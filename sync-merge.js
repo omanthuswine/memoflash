@@ -183,7 +183,7 @@
   }
 
   function mergeCard(b, l, r, ctx) {
-    const one = oneSided(b, l, r, ctx);
+    const one = oneChanged(b, l, r, ctx);
     if (one) return one.v;
     return { ...mergeObject(b && omit(b, CARD_SR), omit(l, CARD_SR), omit(r, CARD_SR), ctx), ...mergeSchedule(b, l, r, CARD_SR, ctx) };
   }

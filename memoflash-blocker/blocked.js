@@ -21,8 +21,21 @@
   let unlocked = false;
 
   const pad = n => String(n).padStart(2, '0');
+  const hm = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   function renderTimer() {
     if (unlocked) return;
+    const bySchedule = curState.mode === 'schedule';
+    $('snoozeBtn').classList.toggle('hidden', !bySchedule);
+    if (bySchedule) {
+      const name = curState.label || 'giờ tập trung';
+      const mins = Math.max(0, Math.ceil((curState.endsAt - Date.now()) / 60000));
+      $('shieldIcon').textContent = '🕗';
+      $('heading').textContent = 'Đang trong khung giờ chặn web';
+      $('subText').textContent = 'Trang này bị chặn theo lịch bạn đặt trong MemoFlash, hết khung giờ sẽ tự mở lại.';
+      $('subjText').textContent = `🕗 ${name} · tới ${hm(curState.endsAt)}`;
+      $('countdownText').textContent = mins >= 60 ? `Còn ${Math.floor(mins / 60)} giờ ${pad(mins % 60)} phút` : `Còn ${mins} phút`;
+      return;
+    }
     $('subjText').textContent = curState.label ? `📘 Đang học: ${curState.label}` : '⏱️ Đang trong phiên tập trung';
     if (curState.paused) {
       $('shieldIcon').textContent = '🔒';
@@ -63,11 +76,12 @@
       $('siteBadge').style.color = '#10d9a0';
       $('siteBadge').style.background = 'rgba(16, 217, 160, 0.14)';
       $('siteBadge').style.borderColor = 'rgba(16, 217, 160, 0.35)';
-      $('heading').textContent = 'Đã hết phiên tập trung — đã mở khóa!';
+      $('heading').textContent = 'Đã mở khóa!';
       $('subText').textContent = targetUrl
         ? 'Đang tự động mở lại trang cho bạn…'
         : 'Bạn có thể truy cập lại bình thường.';
       $('timerBox').classList.add('hidden');
+      $('snoozeBtn').classList.add('hidden');
       if (targetUrl) {
         $('goSiteBtn').classList.remove('hidden');
         setTimeout(() => { location.replace(targetUrl); }, 900);
@@ -80,10 +94,15 @@
   $('backBtn').addEventListener('click', () => {
     chrome.runtime.sendMessage({ type: 'FOCUS_MEMOFLASH' }).catch(() => {});
   });
+  $('snoozeBtn').addEventListener('click', () => {
+    chrome.runtime.sendMessage({ type: 'SNOOZE' }).then(r => handleState(r?.state)).catch(() => {});
+  });
   $('goSiteBtn').addEventListener('click', () => {
     if (targetUrl) location.replace(targetUrl);
   });
 
+  // MemoFlash đang tắt (chặn theo lịch vẫn chạy) → nút này chỉ dẫn tới trang lỗi nên ẩn đi
+  fetch('http://localhost:7823/api/focus-block', { cache: 'no-store' }).catch(() => $('backBtn').classList.add('hidden'));
   chrome.runtime.sendMessage({ type: 'GET_STATE' }).then(handleState).catch(() => {});
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes[STATE_KEY]) handleState(changes[STATE_KEY].newValue);

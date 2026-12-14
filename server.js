@@ -441,6 +441,7 @@ const server = http.createServer((req, res) => {
         phase: String(body?.phase || 'focus'),
         endsAt: Number(body?.endsAt) || 0,
         remainingMs: Math.max(0, Number(body?.remainingMs) || 0),
+        ...(body?.schedule && typeof body.schedule === 'object' ? { schedule: body.schedule } : {}), // lịch chặn theo giờ (tiện ích tự kiểm tra lại)
         updatedAt: Date.now(),
       };
       sendJson(res, 200, { ok: true });

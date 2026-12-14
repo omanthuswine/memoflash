@@ -1,4 +1,4 @@
-const CACHE_NAME = 'memoflash-static-v14';
+const CACHE_NAME = 'memoflash-static-v15';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const CORE_ASSETS = [
   './study-write.js',
   './notes-organizer.js',
   './notes-ink.js',
+  './memoflash-blocker/schedule.js',
   './focus.js',
   './focus-plan.js',
   './money.js',

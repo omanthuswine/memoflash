@@ -4016,7 +4016,10 @@ function applyRating(card, rating) {
     });
     const prevKey = STAT_KEYS[prev.rating];
     if (studyState.stats[prevKey] > 0) studyState.stats[prevKey]--;
-    const idx = db.reviews.lastIndexOf(prev.review);
+    // Vừa đồng bộ xong thì lượt ôn là một đối tượng khác cùng nội dung → so nội dung
+    const same = r => r === prev.review || (r.cardId === card.id && r.date === prev.review.date && r.rating === prev.review.rating);
+    let idx = db.reviews.length - 1;
+    while (idx >= 0 && !same(db.reviews[idx])) idx--;
     if (idx >= 0) db.reviews.splice(idx, 1);
     studyState.againQueue = studyState.againQueue.filter(c => c.id !== card.id);
   }
