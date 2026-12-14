@@ -162,6 +162,21 @@
     return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
   }
 
+  // Chỉ giữ các đỉnh gấp khúc – dùng để nhận ra hình (chữ nhật, tam giác…) khi nắn hình
+  function rdp(pts, tol) {
+    if (pts.length <= 2) return pts;
+    let maxD = 0, idx = 0;
+    const end = pts.length - 1;
+    for (let i = 1; i < end; i++) {
+      const d = ptLineDist(pts[i], pts[0], pts[end]);
+      if (d > maxD) { maxD = d; idx = i; }
+    }
+    if (maxD > tol) {
+      return [...rdp(pts.slice(0, idx + 1), tol).slice(0, -1), ...rdp(pts.slice(idx), tol)];
+    }
+    return [pts[0], pts[end]];
+  }
+
   // Bỏ bớt điểm thừa cho nhẹ dữ liệu, nhưng nét lưu lại phải Y HỆT nét vừa viết. Trước đây chỉ xét hình dáng nên nhấc bút lên
   // là chữ "co" lại: mất lực nhấn giữa nét (nét máy mảnh đi) và góc bị gọt tròn (đường cong cắt qua điểm ở quá xa nhau).
   const FOUNTAIN_PRESSURE = 1.15; // độ rộng nét máy = size * (0.45 + lực nhấn * 1.15)
@@ -1749,7 +1764,7 @@
     note.updatedAt = new Date().toISOString();
     saveDB?.();
     const st = $('noteSaveStatus');
-    if (st) { st.textContent = '✅ Đã lưu'; st.classList.remove('saving'); }
+    if (st) { st.textContent = 'Đã lưu'; st.classList.remove('saving'); }
     bridge()?.updateNoteSrUI?.(note);
     bridge()?.renderNotesList?.();
   }
@@ -1758,7 +1773,7 @@
     const n = activeNote();
     dirtyNoteId = n?.id || activeNoteId || '';
     const st = $('noteSaveStatus');
-    if (st) { st.textContent = '💾 Đang lưu nét viết…'; st.classList.add('saving'); }
+    if (st) { st.textContent = 'Đang lưu…'; st.classList.add('saving'); }
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flushInkSave, 650);
   }
@@ -2136,10 +2151,10 @@
   function renderFavPens() {
     const el = $('inkFavPens');
     if (!el) return;
-    const icons = { fountain: '🖋️', ballpoint: '🖊️', pencil: '✏️', highlighter: '🖍️' };
+    const icons = { fountain: 'fountain', ballpoint: 'ballpoint', pencil: 'pencil', highlighter: 'marker' };
     el.innerHTML = favPens.map((f, i) => {
       const act = curTool === f.tool && curColor.toLowerCase() === f.color.toLowerCase() && curSize === f.size;
-      return `<button type="button" class="ink-fav-btn${act ? ' active' : ''}" data-fav-idx="${i}" title="Bút nhanh ${i + 1} (nhấp đúp hoặc nhấn giữ để lưu bút hiện tại)"><span class="ink-fav-dot" style="background:${f.color}"></span><span>${icons[f.tool] || '🖊️'}</span></button>`;
+      return `<button type="button" class="ink-fav-btn${act ? ' active' : ''}" data-fav-idx="${i}" title="Bút nhanh ${i + 1} (nhấp đúp hoặc nhấn giữ để lưu bút hiện tại)">${svgIcon(icons[f.tool] || 'ballpoint')}<span class="ink-fav-dot" style="background:${f.color};height:${Math.min(7, 2 + f.size * 0.4)}px"></span></button>`;
     }).join('');
   }
 
@@ -2157,10 +2172,15 @@
         `<button type="button" class="ink-size-btn${curSize === sz ? ' active' : ''}" data-ink-size="${sz}" title="Cỡ nét ${sz}px"><i style="width:${Math.min(16, sz + 3)}px;height:${Math.min(16, sz + 3)}px;"></i></button>`
       ).join('');
     }
+    const cc = document.querySelector('.ink-cur-color'), cs = document.querySelector('.ink-cur-size');
+    if (cc) cc.style.background = curColor;
+    if (cs) cs.style.width = cs.style.height = Math.min(18, curSize + 4) + 'px';
     renderFavPens();
   }
 
   function updateToolbarButtons() {
+    const bar = $('inkToolbar');
+    if (bar) bar.dataset.tool = curTool;
     document.querySelectorAll('#inkToolbar [data-ink-tool]').forEach(b => {
       b.classList.toggle('active', b.dataset.inkTool === curTool && !typingPassthrough);
     });
@@ -2169,8 +2189,7 @@
     if (sh) { sh.classList.toggle('hidden', curTool !== 'shape'); sh.value = shapeType; }
     const palmBtn = $('inkPalmBtn');
     if (palmBtn) {
-      palmBtn.classList.toggle('active', palmMode !== 'off');
-      palmBtn.textContent = palmMode === 'pen' ? '✋ Chỉ bút' : palmMode === 'smart' ? '🖐️ Lọc tì tay' : '☝️ Tự do';
+      setBtnFace(palmBtn, { label: 'Chống tì tay: ' + (palmMode === 'pen' ? 'chỉ nhận bút' : palmMode === 'smart' ? 'lọc bàn tay' : 'tắt') });
       palmBtn.title = palmMode === 'pen'
         ? 'Chỉ nhận bút cảm ứng để viết, ngón tay/lòng bàn tay cuộn trang (bấm để đổi chế độ)'
         : palmMode === 'smart'
@@ -2287,7 +2306,12 @@
     });
 
     $('inkColorSwatches')?.addEventListener('input', e => {
-      if (e.target?.id === 'inkCustomColorInput') { curColor = e.target.value; renderFavPens(); }
+      if (e.target?.id === 'inkCustomColorInput') {
+        curColor = e.target.value;
+        const cc = document.querySelector('.ink-cur-color');
+        if (cc) cc.style.background = curColor;
+        renderFavPens();
+      }
     });
     $('inkEraserMode')?.addEventListener('change', e => {
       eraserMode = e.target.value;

@@ -269,6 +269,11 @@ body.study-zen .flashcard-scene { max-width: 700px; }
   background: rgba(16,217,160,.16); color: var(--accent-green);
   border-color: rgba(16,217,160,.45); font-weight: 700;
 }
+#writeEraserBtn.is-active {
+  background: rgba(255,91,107,.16); color: var(--danger);
+  border-color: rgba(255,91,107,.5); font-weight: 700;
+}
+.write-canvas-shell.is-erasing { border-color: rgba(255,91,107,.55); }
 .write-status-pill {
   margin-left: auto; font-size: .75rem; font-weight: 600; color: var(--text-3);
   padding: .22rem .6rem; border-radius: 999px; background: var(--surface-2);

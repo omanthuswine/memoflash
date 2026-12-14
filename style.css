@@ -1357,18 +1357,6 @@ body.view-notes-active #view-notes.active {
   min-height: 0;
   height: 100%;
 }
-body.view-notes-active .note-main-header {
-  margin-bottom: .4rem;
-  align-items: center;
-  gap: .5rem;
-  flex-shrink: 0;
-}
-body.view-notes-active .note-main-header .view-title {
-  font-size: 1.25rem;
-}
-body.view-notes-active .note-main-header .view-subtitle {
-  display: none;
-}
 body.view-notes-active .notes-layout {
   flex: 1;
   min-height: 0;
@@ -1534,12 +1522,6 @@ body.view-notes-active .notes-layout {
   flex-shrink: 0;
 }
 
-.note-title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
 
 .note-title-input {
   background: transparent;
@@ -1558,24 +1540,7 @@ body.view-notes-active .notes-layout {
   opacity: .6;
 }
 
-.note-header-quick-actions {
-  display: flex;
-  align-items: center;
-  gap: .4rem;
-  flex-shrink: 0;
-}
 
-.note-meta {
-  display: flex;
-  align-items: center;
-  gap: .75rem;
-  flex-wrap: wrap;
-}
-.note-folder-select {
-  font-size: .78rem;
-  padding: .25rem .5rem;
-  max-width: 180px;
-}
 .note-sr-pill {
   font-size: .75rem;
   padding: .2rem .65rem;
@@ -1644,10 +1609,8 @@ body.app-loading::after {
   font-size: 1rem;
 }
 
-/* Thu gọn thanh công cụ ghi chú: chỉ giữ hàng tiêu đề, nhường chỗ tối đa cho trang giấy */
-.note-editor.toolbars-collapsed .note-meta,
+/* Ẩn thanh công cụ: chỉ giữ hàng tiêu đề, nhường chỗ tối đa cho trang giấy */
 .note-editor.toolbars-collapsed .note-toolbar,
-.note-editor.toolbars-collapsed .note-tags-bar,
 .note-editor.toolbars-collapsed .note-footer-bar {
   display: none !important;
 }
@@ -1678,56 +1641,11 @@ body.app-loading::after {
   box-sizing: border-box;
 }
 
-.toolbar-secondary-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: .4rem .85rem;
-  background: var(--surface-2);
-  border-top: 1px solid var(--border);
-  flex-wrap: wrap;
-  width: 100%;
-  box-sizing: border-box;
-  animation: slideDown .15s ease;
-}
 
-.toolbar-secondary-row.hidden {
-  display: none !important;
-}
 
-.toolbar-label {
-  font-size: .75rem;
-  color: var(--text-2);
-  font-weight: 500;
-  margin-right: 2px;
-}
 
-.btn-toggle-customize {
-  margin-left: auto;
-  gap: 5px;
-  font-size: .78rem;
-  padding: .28rem .6rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  font-weight: 500;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-}
 
-.btn-toggle-customize:hover {
-  background: var(--primary);
-  color: white;
-  border-color: var(--primary);
-}
 
-.btn-toggle-customize.active {
-  background: rgba(108, 99, 255, 0.18);
-  border-color: var(--primary);
-  color: var(--primary);
-}
 
 .toolbar-group {
   display: inline-flex;
@@ -1886,7 +1804,6 @@ body.app-loading::after {
 
 /* Menu thả xuống trên thanh công cụ (Tiêu đề / Chèn / Mẫu) */
 .toolbar-menu-trigger { gap: 4px; padding: .3rem .55rem; white-space: nowrap; }
-.menu-caret { font-size: .65rem; color: var(--text-3); }
 .toolbar-menu { gap: 2px; padding: 6px; min-width: 210px; }
 .toolbar-menu-item {
   display: flex;
@@ -1910,7 +1827,6 @@ body.app-loading::after {
 .toolbar-menu-item.menu-h1 { font-size: 1.15rem; font-weight: 700; }
 .toolbar-menu-item.menu-h2 { font-size: 1rem; font-weight: 700; }
 .toolbar-menu-item.menu-h3 { font-size: .9rem; font-weight: 700; }
-#templateMenu { min-width: 280px; }
 #trackerModal .form-group { margin-bottom: 1rem; }
 
 /* Bảng phím tắt ghi chú (Ctrl + /) */
@@ -2546,28 +2462,7 @@ body.app-loading::after {
   flex-wrap: wrap;
 }
 
-.note-footer-actions {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-}
 
-.note-footer-btn {
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text-2);
-  padding: .2rem .55rem;
-  font-size: .75rem;
-  cursor: pointer;
-  font-family: inherit;
-  transition: all .15s;
-}
-.note-footer-btn:hover {
-  background: var(--surface-2);
-  color: var(--text);
-  border-color: var(--border-hover);
-}
 
 /* Word-like Page Zoom Controls */
 .note-zoom-bar {
@@ -2576,11 +2471,6 @@ body.app-loading::after {
   gap: 0.4rem;
   user-select: none;
   margin-left: auto;
-}
-.zoom-label {
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: var(--text-2);
 }
 .zoom-btn {
   background: var(--surface-2);
@@ -2656,28 +2546,7 @@ body.app-loading::after {
   border-color: var(--primary);
 }
 
-.note-footer-actions {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-}
 
-.note-footer-btn {
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text-2);
-  padding: .2rem .55rem;
-  font-size: .75rem;
-  cursor: pointer;
-  font-family: inherit;
-  transition: all .15s;
-}
-.note-footer-btn:hover {
-  background: var(--surface-2);
-  color: var(--text);
-  border-color: var(--border-hover);
-}
 
 .notes-drawer-head {
   display: none;
@@ -2709,10 +2578,6 @@ body.app-loading::after {
   body.sidebar-collapsed .main-content { margin-left: 0 !important; padding: 3.6rem .75rem 2.5rem; }
   body.view-notes-active .main-content,
   body.view-notes-active.sidebar-collapsed .main-content { padding: .35rem; }
-  body.view-notes-active .note-main-header { padding-left: 46px; min-height: 38px; margin-bottom: .35rem; }
-  body.view-notes-active .note-main-header .view-title { font-size: 1.05rem; }
-  body.view-notes-active .note-main-header .header-actions { gap: .35rem; flex-wrap: wrap; }
-  body.view-notes-active .note-main-header .header-actions .btn { padding: .34rem .58rem; font-size: .78rem; }
 
   .library-layout { grid-template-columns: 1fr; }
   .folder-tree-panel { position: static; }
@@ -2726,7 +2591,6 @@ body.app-loading::after {
   .notes-layout.sidebar-collapsed {
     display: block;
   }
-  .notes-drawer-head { display: flex; }
   .notes-sidebar {
     position: absolute;
     inset: 0 auto 0 0;
@@ -2763,18 +2627,6 @@ body.app-loading::after {
   }
   .note-editor-area { width: 100%; height: 100%; position: relative; }
 
-  /* Tối ưu giấy viết tràn lề & toolbar 1 hàng vuốt ngang */
-  .note-editor-header { padding: .38rem .55rem; }
-  .note-crumb-row { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; gap: .35rem; }
-  .note-crumb-row::-webkit-scrollbar { display: none; }
-  .note-crumb-row > * { flex-shrink: 0; }
-  .note-title-row { flex-wrap: wrap; gap: .3rem; }
-  .note-title-input { font-size: 1.12rem; min-width: 140px; }
-  .note-header-quick-actions { flex-wrap: wrap; gap: .25rem; }
-  .note-header-quick-actions .btn { padding: .3rem .5rem; font-size: .76rem; }
-  .toolbar-primary-row { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding: .35rem .55rem; }
-  .toolbar-primary-row::-webkit-scrollbar { display: none; }
-  .toolbar-primary-row > * { flex-shrink: 0; }
   .note-paper-wrapper { padding: .4rem .35rem 2rem; }
   /* Chỉ ghi chú thuần chữ trên điện thoại mới dàn lại chữ theo màn hình (xem layoutNoteSheet). Các trường hợp khác
      giữ nguyên khổ & lề giấy như trên máy tính, nếu không nét viết tay sẽ lệch khỏi chữ khi đổi máy / xoay màn hình */
@@ -2782,7 +2634,6 @@ body.app-loading::after {
   .note-paper-sheet.sheet-reflow.paged { padding: 1.1rem 1rem !important; border-radius: 8px; }
   .note-page-break { width: calc(100% + 2rem); margin-left: -1rem; }
   .note-footer-bar { padding: .3rem .6rem; gap: .4rem; }
-  .note-footer-actions { display: none; }
 }
 
 @media (max-width: 768px) {

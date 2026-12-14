@@ -9,6 +9,8 @@
   const PALM_STORAGE_KEY = 'memoflash_write_palm_v1';
   const AUTO_RECOGNIZE_DELAY_MS = 650;
   const HWR_TIMEOUT_MS = 5500;
+  const ERASER_RADIUS = 12;
+  const HISTORY_MAX = 60;
 
   const state = {
     strokes: [],          // [{ pts: [{ x, y, t, p }] }]
@@ -32,6 +34,9 @@
     canvasCssW: 560,
     canvasCssH: 220,
     detectedStylus: false,
+    eraserOn: false,
+    erase: null,          // đang tẩy: { before, x, y, changed }
+    history: [],          // các bản strokes trước mỗi lần viết / tẩy / xóa → Hoàn tác
   };
 
   try {
@@ -158,7 +163,9 @@
       const cand = String(candidates[i] || '').trim();
       if (!cand) continue;
       if (ev(cand, targetAnswer).pct >= 95) {
-        const closeVisual = sim(cand, top1) >= 0.55 || strip(cand.toLowerCase()) === top1Stripped;
+        // Ký hiệu hay bị đọc nhầm thành chữ ("c#" → "ct"), từ lại ngắn nên cho lệch nhiều hơn một chút
+        const minSim = /[^\p{L}\p{N}\s]/u.test(cand) ? 0.5 : 0.55;
+        const closeVisual = sim(cand, top1) >= minSim || strip(cand.toLowerCase()) === top1Stripped;
         if (closeVisual) return cand;
       }
     }
@@ -341,6 +348,92 @@
     }
   }
 
+  // Dịch vụ nhận diện đọc "/" nằm giữa chữ thành "l" (tiếng Việt thì không hề gợi ý "/").
+  // → Tự tìm nét gạch chéo theo hình dạng: một nét thẳng, cao, nghiêng và đứng riêng (không chạm nét khác).
+  const SLASH_MIN_SLANT = 0.25;     // ~14°: đáng nghi, chỉ thêm vào danh sách gợi ý
+  const SLASH_SURE_SLANT = 0.33;    // ~18°: nghiêng hẳn → ưu tiên hiển thị
+
+  function strokeBox(stroke) {
+    const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    for (const p of stroke.pts) {
+      b.x0 = Math.min(b.x0, p.x); b.x1 = Math.max(b.x1, p.x);
+      b.y0 = Math.min(b.y0, p.y); b.y1 = Math.max(b.y1, p.y);
+    }
+    return b;
+  }
+
+  function distToSegment(px, py, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    const k = len2 ? Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / len2)) : 0;
+    return Math.hypot(px - a.x - k * dx, py - a.y - k * dy);
+  }
+
+  function findSlashStrokes(strokes) {
+    const boxes = strokes.map(strokeBox);
+    const tallest = Math.max(...boxes.map(b => b.y1 - b.y0));
+    const found = [];
+    strokes.forEach((s, i) => {
+      const a = s.pts[0], b = s.pts[s.pts.length - 1];
+      const h = Math.abs(b.y - a.y);
+      if (h < 20 || h < tallest * 0.6) return;
+      const top = a.y < b.y ? a : b, bottom = top === a ? b : a;
+      const slant = (top.x - bottom.x) / h;
+      if (Math.abs(slant) < SLASH_MIN_SLANT || Math.abs(slant) > 1.6) return;
+      const chord = Math.hypot(b.x - a.x, b.y - a.y);
+      if (s.pts.some(p => distToSegment(p.x, p.y, a, b) > Math.max(3, chord * 0.07))) return;
+      const touches = strokes.some((o, j) => j !== i && o.pts.some((p, k) =>
+        distToSegment(p.x, p.y, a, b) < 4
+        || (k > 0 && segmentsCross(o.pts[k - 1], p, a, b))));
+      if (touches) return;
+      found.push({ stroke: s, box: boxes[i], char: slant > 0 ? '/' : '\\', slant: Math.abs(slant) });
+    });
+    return found;
+  }
+
+  function segmentsCross(p, q, a, b) {
+    const side = (u, v, w) => (v.x - u.x) * (w.y - u.y) - (v.y - u.y) * (w.x - u.x);
+    return side(p, q, a) * side(p, q, b) < 0 && side(a, b, p) * side(a, b, q) < 0;
+  }
+
+  // Cắt chữ viết tại các nét gạch chéo → { parts: [strokes...], chars: ['/', ...] }
+  function splitAtSlashes(strokes, slashes) {
+    const order = slashes.slice().sort((p, q) =>
+      (p.box.y1 < q.box.y0 ? -1 : q.box.y1 < p.box.y0 ? 1 : p.box.x0 - q.box.x0));
+    const parts = [];
+    let rest = strokes.filter(s => !slashes.some(k => k.stroke === s));
+    for (const { box } of order) {
+      const before = [], after = [];
+      const cx = (box.x0 + box.x1) / 2;
+      for (const s of rest) {
+        const b = strokeBox(s);
+        const my = (b.y0 + b.y1) / 2;
+        const isBefore = my < box.y0 - 12 ? true : my > box.y1 + 12 ? false : (b.x0 + b.x1) / 2 < cx;
+        (isBefore ? before : after).push(s);
+      }
+      parts.push(before);
+      rest = after;
+    }
+    parts.push(rest);
+    return { parts, chars: order.map(o => o.char) };
+  }
+
+  async function addSlashReading(cands, strokes, width, height, lang, signal) {
+    if (!cands.length || /[\/\\%]/.test(cands[0])) return cands;
+    const slashes = findSlashStrokes(strokes);
+    if (!slashes.length || slashes.length === strokes.length) return cands;
+    const { parts, chars } = splitAtSlashes(strokes, slashes);
+    const texts = await Promise.all(parts.map(async p =>
+      (p.length ? (await recognizeWithGoogleHWR(p, width, height, lang, signal))[0] || '' : '')));
+    const reading = texts.reduce((out, t, i) => out + chars[i - 1] + t);
+    // Hai gạch liền nhau thường là chữ "ll" viết nghiêng, không phải "//"
+    // và nếu bản gốc đã đúng đáp án thì đó là chữ "l" nghiêng ("cold"), giữ nguyên
+    const alreadyRight = state.currentCard && defaultEvalAnswer(cands[0], getTargetAnswer(state.currentCard)).pct >= 95;
+    const sure = !alreadyRight && !/[\/\\]{2}/.test(reading) && slashes.every(s => s.slant >= SLASH_SURE_SLANT);
+    const others = cands.filter(c => c !== reading);
+    return sure ? [reading, ...others] : [others[0], reading, ...others.slice(1)];
+  }
+
   // ---- Canvas & Rendering ----
 
   function isLightTheme() {
@@ -357,11 +450,13 @@
     const newW = Math.max(260, shell.clientWidth || 560);
     const newH = Math.max(180, shell.clientHeight || 220);
 
-    if (state.strokes.length > 0 && state.canvasCssW > 0 && state.canvasCssH > 0) {
+    if ((state.strokes.length > 0 || state.history.length > 0) && state.canvasCssW > 0 && state.canvasCssH > 0) {
       if (Math.abs(newW - state.canvasCssW) > 2 || Math.abs(newH - state.canvasCssH) > 2) {
         const sx = newW / state.canvasCssW;
         const sy = newH / state.canvasCssH;
-        for (const s of state.strokes) {
+        const all = new Set(state.strokes);
+        state.history.forEach(h => h.forEach(s => all.add(s)));
+        for (const s of all) {
           for (const pt of s.pts) {
             pt.x *= sx;
             pt.y *= sy;
@@ -470,6 +565,15 @@
     const inkColor = isLightTheme() ? '#1e293b' : '#f1f5ff';
     for (const s of state.strokes) drawStroke(ctx, s.pts, inkColor);
     if (state.activeStroke) drawStroke(ctx, state.activeStroke.pts, inkColor);
+    if (state.erase) {
+      ctx.beginPath();
+      ctx.arc(state.erase.x, state.erase.y, ERASER_RADIUS, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,91,107,.18)';
+      ctx.strokeStyle = 'rgba(255,91,107,.8)';
+      ctx.lineWidth = 1.5;
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
 
     const ph = $('writeCanvasPlaceholder');
@@ -573,6 +677,9 @@
       let cands = [];
       try {
         cands = await recognizeWithGoogleHWR(strokeSnapshot, w, h, lang, ctrl.signal);
+        try {
+          cands = await addSlashReading(cands, strokeSnapshot, w, h, lang, ctrl.signal);
+        } catch (_) { /* không đọc thêm được thì dùng kết quả ban đầu */ }
       } catch (err) {
         if (ctrl.signal.aborted) return state.candidates;
         cands = await recognizeWithNativeHWR(strokeSnapshot, lang);
@@ -627,7 +734,7 @@
     const now = Date.now();
     const penLock = state.lastPenAt > 0 && (now - state.lastPenAt) < 200;
     if (state.palmMode === 'pen') return true;
-    if (penLock || state.activeStroke) return true;
+    if (penLock || state.activeStroke || state.erase) return true;
     if (state.palmMode === 'smart') {
       const w = Number(e.width) || 0;
       const h = Number(e.height) || 0;
@@ -645,7 +752,7 @@
       state.lastPenAt = Date.now();
     }
     if (shouldRejectWriteTouch(e)) return;
-    if (state.activeStroke && e.pointerId !== state.activePointerId) return;
+    if ((state.activeStroke || state.erase) && e.pointerId !== state.activePointerId) return;
 
     e.preventDefault();
     if (state.recognizeTimer) {
@@ -662,8 +769,17 @@
       try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     }
 
-    if (state.strokes.length === 0) state.strokeStartTime = performance.now();
     const { x, y } = canvasCoordsFromEvent(e);
+    // Nút Tẩy đang bật, hoặc lật đầu tẩy của bút (buttons = 32)
+    if (state.eraserOn || (e.buttons & 32)) {
+      state.activePointerId = e.pointerId;
+      state.erase = { before: state.strokes, x, y, changed: false };
+      eraseAlong(x, y, x, y);
+      redrawCanvas();
+      return;
+    }
+
+    if (state.strokes.length === 0) state.strokeStartTime = performance.now();
     const t = Math.max(0, Math.round(performance.now() - state.strokeStartTime));
     const p = typeof e.pressure === 'number' && e.pressure > 0 ? e.pressure : 0.5;
 
@@ -675,6 +791,18 @@
 
   function handlePointerMove(e) {
     if (e.pointerType === 'pen') state.lastPenAt = Date.now();
+    if (state.erase && e.pointerId === state.activePointerId) {
+      e.preventDefault();
+      const evts = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+      for (const s of (evts.length ? evts : [e])) {
+        const { x, y } = canvasCoordsFromEvent(s);
+        eraseAlong(state.erase.x, state.erase.y, x, y);
+        state.erase.x = x;
+        state.erase.y = y;
+      }
+      redrawCanvas();
+      return;
+    }
     if (!state.activeStroke || e.pointerId !== state.activePointerId) return;
     if (state.palmMode === 'pen' && e.pointerType === 'touch') return;
     e.preventDefault();
@@ -694,10 +822,25 @@
 
   function finishActiveStroke(e) {
     if (e && e.pointerType === 'pen') state.lastPenAt = Date.now();
-    if (!state.activeStroke) return;
+    if (!state.activeStroke && !state.erase) return;
     if (e && e.pointerId !== undefined && e.pointerId !== state.activePointerId) return;
+    if (state.erase) {
+      const { before, changed } = state.erase;
+      state.erase = null;
+      state.activePointerId = null;
+      if (changed) {
+        pushHistory(before);
+        strokesChanged();
+      } else {
+        redrawCanvas();
+        // Chạm tẩy đã hủy lượt nhận diện đang chờ → chạy lại nếu chưa xong
+        if (state.strokes.length > 0 && state.recognizedStrokeCount !== state.strokes.length) scheduleRecognition();
+      }
+      return;
+    }
     if (state.activeStroke.pts.length > 0) {
-      state.strokes.push(state.activeStroke);
+      pushHistory(state.strokes);
+      state.strokes = [...state.strokes, state.activeStroke];
     }
     state.activeStroke = null;
     state.activePointerId = null;
@@ -705,6 +848,70 @@
     state.recognizedStrokeCount = -1;
     redrawCanvas();
     scheduleRecognition();
+  }
+
+  // ---- Tẩy & Hoàn tác ----
+
+  function pushHistory(strokes) {
+    state.history.push(strokes);
+    if (state.history.length > HISTORY_MAX) state.history.shift();
+  }
+
+  // Sau khi tẩy / hoàn tác: vẽ lại và nhận diện lại phần còn lại
+  function strokesChanged() {
+    state.recognizedStrokeCount = -1;
+    state.selectedCandidate = null;
+    redrawCanvas();
+    if (state.strokes.length === 0) cancelRecognition();
+    scheduleRecognition();
+  }
+
+  // Tẩy dọc theo đoạn (x0,y0)→(x1,y1): nét cỡ một chữ cái thì bỏ cả nét,
+  // nét dài viết liền nhiều chữ thì chỉ cắt đúng chỗ tẩy qua.
+  function eraseAlong(x0, y0, x1, y1) {
+    const a = { x: x0, y: y0 }, b = { x: x1, y: y1 };
+    const letterW = state.canvasCssH * 0.35;
+    const hits = (p, q) => {
+      if (distToSegment(p.x, p.y, a, b) <= ERASER_RADIUS) return true;
+      return !!q && (segmentsCross(p, q, a, b)
+        || distToSegment(a.x, a.y, p, q) <= ERASER_RADIUS
+        || distToSegment(b.x, b.y, p, q) <= ERASER_RADIUS);
+    };
+    const next = [];
+    let changed = false;
+    for (const s of state.strokes) {
+      const pts = s.pts;
+      if (!pts.some((p, i) => hits(p, pts[i + 1]))) { next.push(s); continue; }
+      changed = true;
+      const box = strokeBox(s);
+      if (box.x1 - box.x0 <= letterW) continue;
+      let run = [];
+      const flush = () => {
+        const bx = run.length > 1 ? strokeBox({ pts: run }) : null;
+        if (bx && Math.max(bx.x1 - bx.x0, bx.y1 - bx.y0) >= 8) next.push({ pts: run });
+        run = [];
+      };
+      pts.forEach((p, i) => {
+        if (distToSegment(p.x, p.y, a, b) <= ERASER_RADIUS) { flush(); return; }
+        run.push({ ...p });
+        if (hits(p, pts[i + 1]) ) flush();
+      });
+      flush();
+    }
+    if (changed) {
+      state.strokes = next;
+      state.erase.changed = true;
+    }
+  }
+
+  function setEraser(on) {
+    state.eraserOn = !!on;
+    const btn = $('writeEraserBtn');
+    if (btn) {
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.classList.toggle('is-active', !!on);
+    }
+    $('writeCanvasShell')?.classList.toggle('is-erasing', !!on);
   }
 
   // ---- Mode Actions & Grading ----
@@ -762,10 +969,18 @@
         : 'Tự do: nhận cả ngón tay, bút & chuột (bấm để đổi chế độ)';
   }
 
-  function clearPad() {
+  // keepHistory: bấm nút Xóa thì vẫn Hoàn tác lại được; sang thẻ mới thì không
+  function clearPad(keepHistory = false) {
     cancelRecognition();
+    if (keepHistory === true) {
+      if (state.strokes.length > 0) pushHistory(state.strokes);
+    } else {
+      state.history = [];
+    }
+    setEraser(false);
     state.strokes = [];
     state.activeStroke = null;
+    state.erase = null;
     state.candidates = [];
     state.selectedCandidate = null;
     state.userEditedInput = false;
@@ -778,21 +993,9 @@
   }
 
   function undoStroke() {
-    if (state.strokes.length === 0) return;
-    state.strokes.pop();
-    state.recognizedStrokeCount = -1;
-    state.selectedCandidate = null;
-    redrawCanvas();
-    if (state.strokes.length === 0) {
-      cancelRecognition();
-      state.candidates = [];
-      renderCandidates();
-      const inp = $('writeRecognizedInput');
-      if (inp && !state.userEditedInput) inp.value = '';
-      setStatus('✍️ Viết đáp án vào khung dưới', '');
-    } else {
-      scheduleRecognition();
-    }
+    if (state.history.length === 0 || state.activeStroke || state.erase) return;
+    state.strokes = state.history.pop();
+    strokesChanged();
   }
 
   function setLang(lang) {
@@ -1027,7 +1230,8 @@
     }
 
     $('writeUndoBtn')?.addEventListener('click', undoStroke);
-    $('writeClearBtn')?.addEventListener('click', clearPad);
+    $('writeClearBtn')?.addEventListener('click', () => clearPad(true));
+    $('writeEraserBtn')?.addEventListener('click', () => setEraser(!state.eraserOn));
     $('writeHintBtn')?.addEventListener('click', showHint);
     $('writePalmBtn')?.addEventListener('click', togglePalmRejection);
     $('writeSubmitBtn')?.addEventListener('click', () => checkAnswer());
@@ -1092,7 +1296,8 @@
     checkAnswer,
     revealAnswer,
     undo: undoStroke,
-    clear: clearPad,
+    clear: () => clearPad(true),
+    findSlashStrokes,
     cancelPending: cancelRecognition,
     setLang,
     togglePalmRejection,

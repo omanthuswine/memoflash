@@ -86,12 +86,13 @@
     const ink = db.notes.filter(n => n.defaultMode === 'ink' || hasInkContent(n)).length;
 
     const items = [
-      ['all', '📂 Cây thư mục', all],
-      ['pinned', '📌 Ghim', pinned],
-      ['due', '🔥 Cần ôn', due],
-      ['ink', '✍️ Viết tay', ink],
+      ['all', 'Tất cả', all],
+      ['due', 'Cần ôn', due],
+      ['pinned', 'Ghim', pinned],
+      ['ink', 'Viết tay', ink],
     ];
-    wrap.innerHTML = items.map(([k, label, cnt]) => {
+    // Mục trống thì ẩn cho gọn (trừ khi đang chọn)
+    wrap.innerHTML = items.filter(([k, , cnt]) => k === 'all' || cnt > 0 || smartFilter === k).map(([k, label, cnt]) => {
       const active = smartFilter === k && !activeTag;
       return `<button type="button" class="ns-chip${active ? ' active' : ''}" data-smart="${k}"><span>${label}</span><b>${cnt}</b></button>`;
     }).join('');
@@ -136,7 +137,7 @@
     if (expBtn) {
       const noteFlds = (db?.folders || []).filter(f => (bridge()?.isNoteFolder ? bridge().isNoteFolder(f) : true));
       const allOpen = noteFlds.length > 0 && noteFlds.every(f => openFolders.has(f.id));
-      expBtn.textContent = allOpen ? '⊟' : '⊞';
+      expBtn.innerHTML = svgIcon(allOpen ? 'tree-close' : 'tree-open');
       expBtn.title = allOpen ? 'Thu gọn tất cả thư mục' : 'Mở tất cả thư mục';
     }
   }
@@ -145,7 +146,7 @@
     const b = bridge();
     const hasInk = hasInkContent(note) || note.defaultMode === 'ink';
     const hasText = !!b?.getNoteFullText?.(note).trim() || !!note.content?.includes('<img');
-    return hasInk && hasText ? '📑' : hasInk ? '✍️' : '📝';
+    return svgIcon(hasInk && hasText ? 'file-pen' : hasInk ? 'ballpoint' : 'file');
   }
 
   function renderExplorerNoteRow(note, depth) {
@@ -153,15 +154,11 @@
     const curId = b?.getActiveNoteId?.();
     const due = b?.isNoteDue?.(note);
     const modeIco = noteModeIcon(note);
-    const tagsHtml = Array.isArray(note.tags) && note.tags.length
-      ? note.tags.slice(0, 2).map(t => `<span class="ni-tag">#${esc(normTag(t))}</span>`).join('')
-      : '';
     return `
       <div class="note-item exp-file-row${note.id === curId ? ' active' : ''}${note.pinned ? ' pinned' : ''}" data-note-id="${esc(note.id)}" draggable="true" style="--exp-depth:${depth}">
-        <span class="exp-file-ico">${note.pinned ? '📌' : modeIco}</span>
+        <span class="exp-file-ico">${note.pinned ? svgIcon('pin') : modeIco}</span>
         <span class="exp-file-name">${esc(note.title) || 'Chưa có tiêu đề'}</span>
-        ${tagsHtml}
-        ${due ? '<span class="note-item-due-badge" title="Cần ôn hôm nay">🔥</span>' : ''}
+        ${due ? '<span class="due-dot" title="Cần ôn hôm nay"></span>' : ''}
       </div>`;
   }
 
@@ -176,21 +173,21 @@
     const isOpen = openFolders.has(folder.id);
     const isActive = activeFolderId === folder.id;
     const totalCnt = countForFolderTree(folder.id);
-    const ico = folder.emoji && folder.emoji !== '📁' ? folder.emoji : (isOpen ? '📂' : '📁');
+    const ico = folder.emoji && folder.emoji !== '📁' ? esc(folder.emoji) : svgIcon(isOpen ? 'folder-open' : 'folder');
 
     out.push(`
       <div class="exp-folder-row${isActive ? ' active' : ''}" data-drop-folder="${esc(folder.id)}" data-drag-folder="${esc(folder.id)}" draggable="true" style="--exp-depth:${depth}">
         <button type="button" class="nf-caret${hasChildren ? '' : ' empty'}" data-toggle-folder="${esc(folder.id)}" title="${isOpen ? 'Thu gọn' : 'Mở rộng'}">${hasChildren ? (isOpen ? '▾' : '▸') : '•'}</button>
         <button type="button" class="nf-pick" data-pick-folder="${esc(folder.id)}">
-          <span class="nf-ico">${esc(ico)}</span>
+          <span class="nf-ico">${ico}</span>
           <span class="nf-name">${esc(folder.name)}</span>
           <span class="nf-cnt">${totalCnt}</span>
         </button>
         <span class="nf-ops">
-          <button type="button" data-new-in-folder="${esc(folder.id)}" title="Tạo ghi chú trong thư mục này">＋📝</button>
-          <button type="button" data-sub-folder="${esc(folder.id)}" title="Tạo thư mục con">＋📁</button>
-          <button type="button" data-edit-folder="${esc(folder.id)}" title="Đổi tên / sửa thư mục">✎</button>
-          <button type="button" data-del-folder="${esc(folder.id)}" title="Xóa thư mục">🗑️</button>
+          <button type="button" data-new-in-folder="${esc(folder.id)}" title="Tạo ghi chú trong thư mục này">${svgIcon('file-plus')}</button>
+          <button type="button" data-sub-folder="${esc(folder.id)}" title="Tạo thư mục con">${svgIcon('folder-plus')}</button>
+          <button type="button" data-edit-folder="${esc(folder.id)}" title="Đổi tên / sửa thư mục">${svgIcon('edit')}</button>
+          <button type="button" data-del-folder="${esc(folder.id)}" title="Xóa thư mục">${svgIcon('trash')}</button>
         </span>
       </div>`);
 
@@ -219,12 +216,12 @@
         <div class="exp-folder-row exp-unfiled-row${activeFolderId === '' ? '' : ''}" data-drop-folder="">
           <button type="button" class="nf-caret${unfiledNotes.length ? '' : ' empty'}" data-toggle-folder="${UNFILED_NODE}">${unfiledNotes.length ? (openUnfiled ? '▾' : '▸') : '•'}</button>
           <button type="button" class="nf-pick" data-toggle-folder="${UNFILED_NODE}">
-            <span class="nf-ico">📄</span>
+            <span class="nf-ico">${svgIcon('file')}</span>
             <span class="nf-name">Chưa phân loại</span>
             <span class="nf-cnt">${unfiledNotes.length}</span>
           </button>
           <span class="nf-ops">
-            <button type="button" data-new-in-folder="" title="Tạo ghi chú mới">＋📝</button>
+            <button type="button" data-new-in-folder="" title="Tạo ghi chú mới">${svgIcon('file-plus')}</button>
           </span>
         </div>`);
       if (openUnfiled && unfiledNotes.length) {
@@ -295,14 +292,14 @@
         ? note.tags.slice(0, 3).map(t => `<span class="ni-tag">#${esc(normTag(t))}</span>`).join('')
         : '';
       const preview = b.getNotePreviewText(note).trim()
-        || (hasInkContent(note) ? '✍️ Ghi chú viết tay' : 'Ghi chú trống...');
+        || (hasInkContent(note) ? 'Ghi chú viết tay' : 'Ghi chú trống...');
       const reviewInfo = note.noReview ? 'Nháp' : note.totalReviews > 0 ? `Ôn ${note.totalReviews}l` : 'Mới';
 
       return `
         <div class="note-item ${note.id === curId ? 'active' : ''}${note.pinned ? ' pinned' : ''}" data-note-id="${esc(note.id)}" draggable="true">
           <div class="note-item-header">
-            <div class="note-item-title">${note.pinned ? '📌 ' : ''}${modeIco} ${esc(note.title) || 'Chưa có tiêu đề'}</div>
-            ${due ? '<span class="note-item-due-badge">🔥 Ôn</span>' : ''}
+            <div class="note-item-title">${note.pinned ? svgIcon('pin') : modeIco} ${esc(note.title) || 'Chưa có tiêu đề'}</div>
+            ${due ? '<span class="due-dot" title="Cần ôn hôm nay"></span>' : ''}
           </div>
           <div class="note-item-preview">${esc(preview)}</div>
           ${folder || tagsHtml ? `<div class="note-item-badges">${folder ? `<span class="ni-folder">${esc(folder.emoji || '📁')} ${esc(folder.name)}</span>` : ''}${tagsHtml}</div>` : ''}
@@ -311,20 +308,18 @@
     }).join('');
   }
 
-  function renderBreadcrumb(note) {
+  // Dòng nhỏ dưới tiêu đề: thư mục · nhãn · cần ôn. Bấm vào để chỉnh.
+  function renderInfoLine(note) {
     const el = $('noteBreadcrumb');
     if (!el) return;
-    if (!note) { el.innerHTML = ''; return; }
+    if (!note) { el.textContent = ''; return; }
     const path = note.folderId ? folderPath(note.folderId) : [];
-    const crumbs = [`<button type="button" class="nb-crumb" data-crumb-folder="">📂 Ghi chú</button>`];
-    path.forEach(f => {
-      crumbs.push('<span class="nb-sep">›</span>');
-      crumbs.push(`<button type="button" class="nb-crumb" data-crumb-folder="${esc(f.id)}">${esc(f.emoji || '📁')} ${esc(f.name)}</button>`);
-    });
-    if (!path.length) {
-      crumbs.push('<span class="nb-sep">›</span><span class="nb-plain">Chưa phân loại</span>');
+    const parts = [path.length ? path.map(f => f.name).join(' › ') : 'Chưa phân loại'];
+    if (Array.isArray(note.tags) && note.tags.length) parts.push(note.tags.map(t => '#' + normTag(t)).join(' '));
+    el.textContent = parts.join(' · ');
+    if (!note.noReview && bridge()?.isNoteDue?.(note)) {
+      el.insertAdjacentHTML('beforeend', ' · <b class="info-due">Cần ôn</b>');
     }
-    el.innerHTML = crumbs.join('');
   }
 
   function renderNoteTags(note) {
@@ -456,7 +451,7 @@
       folderPath(note.folderId).forEach(f => openFolders.add(f.id));
       saveOpenFolders();
     }
-    renderBreadcrumb(note);
+    renderInfoLine(note);
     renderNoteTags(note);
     updateOutline();
   }
@@ -501,7 +496,7 @@
     if (b?.getActiveNoteId() === noteId) {
       const sel = $('noteFolderSelect');
       if (sel) sel.value = note.folderId;
-      renderBreadcrumb(note);
+      renderInfoLine(note);
     }
     return true;
   }
@@ -522,7 +517,7 @@
     renderSidebar();
     renderList();
     const curNote = b?.getActiveNote();
-    if (curNote) renderBreadcrumb(curNote);
+    if (curNote) renderInfoLine(curNote);
     return true;
   }
 
@@ -690,17 +685,6 @@
       }
     });
 
-    $('noteBreadcrumb')?.addEventListener('click', e => {
-      const btn = e.target.closest('[data-crumb-folder]');
-      if (!btn) return;
-      const fid = btn.dataset.crumbFolder;
-      activeFolderId = fid || '';
-      smartFilter = 'all';
-      if (fid) expandPathToNote({ folderId: fid });
-      renderSidebar();
-      renderList();
-    });
-
     $('noteTagInput')?.addEventListener('keydown', e => {
       if (e.key === 'Enter' || e.key === ',') {
         e.preventDefault();
@@ -769,6 +753,7 @@
     renderSidebar,
     renderList,
     onNoteOpened,
+    renderInfoLine,
     updateOutline,
     setSmartFilter,
     setFolderFilter,

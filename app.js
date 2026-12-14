@@ -1380,8 +1380,8 @@ function cleanAnswerText(s) {
     .toLowerCase()
     .replace(/\(.*?\)/g, ' ')
     .replace(/\[.*?\]/g, ' ')
-    .replace(/\/.*?\//g, ' ')
-    .replace(/[.,!?;:'"“”„—–_~`\\|{}]/g, ' ')
+    .replace(/(^|\s)\/[^/]*\/(?=\s|$)/g, ' ')   // phiên âm /…/ (không đụng "đi/đến/tới")
+    .replace(/[.,!?;:'"“”„—–_~`\\|{}/]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -4662,6 +4662,18 @@ function formatNoteDate(iso) {
   return d.toLocaleDateString('vi-VN');
 }
 
+// Biểu tượng nét đơn (bộ <symbol> ở đầu index.html)
+function svgIcon(name) {
+  return `<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
+// Đổi biểu tượng / chữ của một nút mà không phá cấu trúc bên trong
+function setBtnFace(btn, { icon, label } = {}) {
+  if (!btn) return;
+  if (icon) btn.querySelector('use')?.setAttribute('href', '#i-' + icon);
+  const lbl = btn.querySelector('.lbl');
+  if (label && lbl) lbl.textContent = label;
+}
+
 function renderNotesView() {
   window.notesOrgApi?.renderSidebar?.();
   renderNotesList();
@@ -4671,17 +4683,17 @@ function renderNotesView() {
   applyNotesListCollapsed();
 }
 
-// Nút "Thu gọn": ẩn hàng thư mục/ôn tập + thanh định dạng để trang giấy rộng hơn.
+// "Ẩn thanh công cụ" (menu ⋯): ẩn thanh định dạng + chân trang để trang giấy rộng hơn.
 // Định dạng vẫn dùng được bằng phím tắt (Ctrl+B/I/U) và dán ảnh (Ctrl+V). Trạng thái được ghi nhớ.
 function applyNoteToolbarsCollapsed() {
   const collapsed = !!db.settings.noteToolbarsCollapsed;
   document.getElementById('noteEditor')?.classList.toggle('toolbars-collapsed', collapsed);
   const btn = document.getElementById('toggleNoteToolbarsBtn');
   if (btn) {
-    btn.textContent = collapsed ? '▾ Công cụ' : '▴ Thu gọn';
+    setBtnFace(btn, { label: collapsed ? 'Hiện thanh công cụ' : 'Ẩn thanh công cụ' });
     btn.title = collapsed
-      ? 'Hiện lại thanh định dạng, thư mục và trạng thái ôn tập (Ctrl+Shift+F)'
-      : 'Ẩn thanh định dạng, thư mục... để trang giấy rộng hơn (Ctrl+Shift+F). Định dạng vẫn dùng được bằng phím tắt – xem Ctrl+/';
+      ? 'Hiện lại thanh định dạng (Ctrl+Shift+F)'
+      : 'Ẩn thanh định dạng để trang giấy rộng hơn (Ctrl+Shift+F). Định dạng vẫn dùng được bằng phím tắt – xem Ctrl+/';
   }
 }
 
@@ -4713,7 +4725,7 @@ function populateNoteFolderOptions() {
   // Folder select in editor
   const editorSel = document.getElementById('noteFolderSelect');
   if (editorSel) {
-    editorSel.innerHTML = '<option value="">📁 Chưa phân loại</option>';
+    editorSel.innerHTML = '<option value="">Chưa phân loại</option>';
     db.folders.filter(f => isNoteFolder(f) || f.id === activeNoteFolderId).forEach(f => {
       editorSel.innerHTML += `<option value="${escHtml(f.id)}">${escHtml(f.name)}</option>`;
     });
@@ -5037,7 +5049,7 @@ function renderNoteEditor() {
   noteEditedSinceRender = false;
   intentionalImageRemovals = 0;
   document.getElementById('noteFolderSelect').value = note.folderId || '';
-  document.getElementById('noteSaveStatus').textContent = '✅ Đã lưu';
+  document.getElementById('noteSaveStatus').textContent = 'Đã lưu';
   document.getElementById('noteSaveStatus').classList.remove('saving');
 
   // Apply styling & stats
@@ -5049,7 +5061,6 @@ function renderNoteEditor() {
   const pinBtn = document.getElementById('pinNoteBtn');
   if (pinBtn) {
     pinBtn.classList.toggle('active', !!note.pinned);
-    pinBtn.textContent = note.pinned ? '📌 Đã ghim' : '📌 Ghim';
   }
   window.notesOrgApi?.onNoteOpened?.(note);
   window.notesInkApi?.onNoteOpened?.(note);
@@ -5112,10 +5123,9 @@ document.getElementById('pinNoteBtn')?.addEventListener('click', () => {
   const pinBtn = document.getElementById('pinNoteBtn');
   if (pinBtn) {
     pinBtn.classList.toggle('active', note.pinned);
-    pinBtn.textContent = note.pinned ? '📌 Đã ghim' : '📌 Ghim';
   }
   renderNotesList();
-  showToast(note.pinned ? '📌 Đã ghim ghi chú lên đầu danh sách' : 'Đã bỏ ghim ghi chú', 'info');
+  showToast(note.pinned ? 'Đã ghim ghi chú lên đầu danh sách' : 'Đã bỏ ghim ghi chú', 'info');
 });
 
 // Trạng thái ôn tập của ghi chú đang mở: nhãn, công tắc "Ôn tập" và các nút ôn/đặt lại
@@ -5125,24 +5135,27 @@ function updateNoteSrUI(note) {
   const toggle = document.getElementById('noteReviewToggle');
   if (toggle) toggle.checked = !draft;
   // Ghi chú nháp không cần nút "Ôn tập" / "Đặt lại ôn" → ẩn cho gọn
-  ['reviewThisNoteBtn', 'resetNoteSrBtn', 'resetNoteSrMetaBtn'].forEach(id => {
+  ['reviewThisNoteBtn', 'noteMenuReviewBtn', 'resetNoteSrMetaBtn'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = draft ? 'none' : '';
   });
 
+  document.getElementById('reviewThisNoteBtn')?.classList.toggle('is-due', !draft && isNoteDue(note));
+  window.notesOrgApi?.renderInfoLine?.(note);
+
   const pill = document.getElementById('noteSrPill');
   if (!pill) return;
   if (draft) {
-    pill.textContent = '📝 Nháp – không ôn';
+    pill.textContent = 'Nháp – không ôn';
     pill.className = 'note-sr-pill';
   } else if (!noteHasContent(note)) {
-    pill.textContent = '📄 Trống';
+    pill.textContent = 'Trống';
     pill.className = 'note-sr-pill';
   } else if (isNoteDue(note)) {
-    pill.textContent = note.totalReviews > 0 ? '🔥 Cần ôn hôm nay' : '✨ Mới – cần ôn';
+    pill.textContent = note.totalReviews > 0 ? 'Cần ôn hôm nay' : 'Mới – cần ôn';
     pill.className = 'note-sr-pill due';
   } else {
-    pill.textContent = `⏳ Ôn sau ${formatInterval(note.interval || 1)} (${note.dueDate || ''})`;
+    pill.textContent = `Ôn sau ${formatInterval(note.interval || 1)} (${note.dueDate || ''})`;
     pill.className = 'note-sr-pill scheduled';
   }
 }
@@ -5213,7 +5226,7 @@ function saveActiveNote() {
       String(note.fontSize || '16') === fontSize;
   if (sameMeta && note.content === content) {
     // Gõ rồi xóa đi (nội dung như cũ) → trước đây trạng thái kẹt mãi ở "Đang chỉnh sửa..."
-    if (statusEl) { statusEl.textContent = '✅ Đã lưu'; statusEl.classList.remove('saving'); }
+    if (statusEl) { statusEl.textContent = 'Đã lưu'; statusEl.classList.remove('saving'); }
     intentionalImageRemovals = 0; // vd. xóa ảnh rồi bấm Hoàn tác → không còn gì "cố ý xóa" nữa
     return;
   }
@@ -5237,12 +5250,12 @@ function saveActiveNote() {
   saveDB();
 
   if (statusEl) {
-    statusEl.textContent = '✅ Đã lưu';
+    statusEl.textContent = 'Đã lưu';
     statusEl.classList.remove('saving');
   }
 
   updateNoteStats();
-  updateNoteSrUI(note); // vd. ghi chú trống vừa có nội dung → "📄 Trống" thành "✨ Mới – cần ôn"
+  updateNoteSrUI(note); // vd. ghi chú trống vừa có nội dung → "Trống" thành "Mới – cần ôn"
   renderNotesList();
   if (lostImages > 0) warnLostImages(note.id, previousContent, lostImages);
   storeLiveNoteImages(); // ảnh vừa dán → lưu riêng (chạy nền)
@@ -5254,7 +5267,7 @@ function triggerNoteAutoSave() {
   noteEditedSinceRender = true;
   const statusEl = document.getElementById('noteSaveStatus');
   if (statusEl) {
-    statusEl.textContent = '✏️ Đang chỉnh sửa...';
+    statusEl.textContent = 'Đang sửa…';
     statusEl.classList.add('saving');
   }
   // Đếm lại số từ/trang (phải đo lại bố cục) khi ngừng gõ một chút, không phải mỗi phím bấm
@@ -6343,8 +6356,10 @@ document.getElementById('highlightTriggerBtn')?.addEventListener('click', e => {
 document.getElementById('highlightDropdownArrow')?.addEventListener('click', e => {
   e.stopPropagation();
   const popover = document.getElementById('highlightPalettePopover');
-  popover?.classList.toggle('hidden');
-  document.getElementById('textColorPopover')?.classList.add('hidden');
+  const willOpen = popover?.classList.contains('hidden');
+  closeToolbarMenus();
+  popover?.classList.toggle('hidden', !willOpen);
+  if (willOpen) placeToolbarMenu(popover);
 });
 
 document.querySelectorAll('.hl-color-btn').forEach(btn => {
@@ -6374,8 +6389,10 @@ document.getElementById('clearHighlightBtn')?.addEventListener('click', e => {
 document.getElementById('textColorTriggerBtn')?.addEventListener('click', e => {
   e.stopPropagation();
   const popover = document.getElementById('textColorPopover');
-  popover?.classList.toggle('hidden');
-  document.getElementById('highlightPalettePopover')?.classList.add('hidden');
+  const willOpen = popover?.classList.contains('hidden');
+  closeToolbarMenus();
+  popover?.classList.toggle('hidden', !willOpen);
+  if (willOpen) placeToolbarMenu(popover);
 });
 
 document.querySelectorAll('.text-color-btn').forEach(btn => {
@@ -6417,9 +6434,24 @@ document.getElementById('noteToolbar')?.addEventListener('mousedown', e => {
   if (e.target.closest('button')) e.preventDefault();
 });
 
-// Menu thả xuống: Tiêu đề / Chèn / Mẫu
+// Menu ⋯ ở đầu trang cũng vậy: "Đọc to" cần giữ nguyên đoạn đang bôi đen
+document.getElementById('noteMoreMenu')?.addEventListener('mousedown', e => e.preventDefault());
+
+// Menu thả xuống: đầu trang, thanh gõ chữ, thanh viết tay
 function closeToolbarMenus() {
   document.querySelectorAll('.toolbar-menu, #highlightPalettePopover, #textColorPopover').forEach(m => m.classList.add('hidden'));
+}
+// Giữ menu nằm trọn trong khung soạn thảo (khung cắt phần tràn ra ngoài), dài quá thì cuộn bên trong
+function placeToolbarMenu(menu) {
+  const area = document.getElementById('noteEditorArea')?.getBoundingClientRect();
+  if (!area || !menu) return;
+  menu.style.translate = '';
+  menu.style.maxHeight = '';
+  const r = menu.getBoundingClientRect();
+  let dx = Math.min(0, area.right - 8 - r.right);
+  if (r.left + dx < area.left + 8) dx = area.left + 8 - r.left;
+  if (dx) menu.style.translate = `${Math.round(dx)}px 0`;
+  menu.style.maxHeight = Math.max(150, Math.round(area.bottom - r.top - 10)) + 'px';
 }
 document.querySelectorAll('.toolbar-menu-trigger').forEach(trigger => {
   trigger.addEventListener('click', e => {
@@ -6428,15 +6460,23 @@ document.querySelectorAll('.toolbar-menu-trigger').forEach(trigger => {
     const willOpen = menu.classList.contains('hidden');
     closeToolbarMenus();
     menu.classList.toggle('hidden', !willOpen);
+    if (willOpen) placeToolbarMenu(menu);
   });
 });
 document.querySelectorAll('.toolbar-menu').forEach(menu => menu.addEventListener('click', e => {
-  if (e.target.closest('.toolbar-menu-item')) menu.classList.add('hidden');
+  // data-keep: công tắc bật/tắt thì để menu mở cho thấy kết quả
+  if (e.target.closest('.toolbar-menu-item:not([data-keep]), [data-ink-color], [data-ink-size]')) menu.classList.add('hidden');
 }));
+// Đặt bút / chạm vào giấy → đóng menu ngay, không đợi nhấc tay
+document.getElementById('notePaperWrapper')?.addEventListener('pointerdown', closeToolbarMenus, true);
+// Màn hình nhỏ: hai nút này nằm trong menu ⋯
+document.getElementById('noteMenuReviewBtn')?.addEventListener('click', () => document.getElementById('reviewThisNoteBtn')?.click());
+document.getElementById('noteMenuFullscreenBtn')?.addEventListener('click', () => document.getElementById('noteInlineFullscreenBtn')?.click());
 
 // Close popovers when clicking outside
 document.addEventListener('click', e => {
-  if (!e.target.closest('.toolbar-menu-wrap')) {
+  // composedPath: nút vừa bấm có thể đã bị vẽ lại (xóa nhãn, chọn màu…) nên closest() không tìm ra menu nữa
+  if (!e.composedPath().some(n => n.classList?.contains('toolbar-menu-wrap'))) {
     document.querySelectorAll('.toolbar-menu').forEach(m => m.classList.add('hidden'));
   }
   if (!e.target.closest('#hlDropdownContainer')) {
@@ -6482,7 +6522,7 @@ document.addEventListener('click', e => {
 // ================================================================
 // SIDEBAR COLLAPSE & FULLSCREEN FOCUS
 // ================================================================
-// Trạng thái "Thu gọn DS" được ghi nhớ – trên màn hình dọc tự thu gọn khi đã có ghi chú để nhường chỗ viết
+// Trạng thái ẩn / hiện danh sách được ghi nhớ – trên màn hình dọc tự thu gọn khi đã có ghi chú để nhường chỗ viết
 function applyNotesListCollapsed() {
   let collapsed = db.settings.notesListCollapsed;
   if (collapsed === undefined && isPortraitOrNarrowViewport() && activeNoteId) {
@@ -6490,10 +6530,6 @@ function applyNotesListCollapsed() {
   }
   collapsed = !!collapsed;
   document.getElementById('notesLayout')?.classList.toggle('sidebar-collapsed', collapsed);
-  const icon = document.getElementById('toggleNoteSidebarIcon');
-  const text = document.getElementById('toggleNoteSidebarText');
-  if (icon) icon.textContent = collapsed ? '▶' : '◀';
-  if (text) text.textContent = collapsed ? 'Hiện DS' : 'Thu gọn DS';
   const inlineBtn = document.getElementById('noteInlineSidebarBtn');
   if (inlineBtn) inlineBtn.classList.toggle('active', !collapsed);
 }
@@ -6508,7 +6544,7 @@ function toggleNotesSidebar() {
   if (selectedNoteImg) setTimeout(updateSelectedImageOverlay, 300);
 }
 
-document.getElementById('toggleNoteSidebarBtn')?.addEventListener('click', toggleNotesSidebar);
+document.getElementById('emptyOpenListBtn')?.addEventListener('click', toggleNotesSidebar);
 document.getElementById('noteInlineSidebarBtn')?.addEventListener('click', toggleNotesSidebar);
 document.getElementById('notesDrawerCloseBtn')?.addEventListener('click', () => {
   db.settings.notesListCollapsed = true;
@@ -6521,7 +6557,7 @@ document.getElementById('noteEditorArea')?.addEventListener('pointerdown', e => 
   if (!isPortraitOrNarrowViewport()) return;
   const layout = document.getElementById('notesLayout');
   if (!layout || layout.classList.contains('sidebar-collapsed')) return;
-  if (e.target.closest('#noteInlineSidebarBtn, #toggleNoteSidebarBtn')) return;
+  if (e.target.closest('#noteInlineSidebarBtn')) return;
   db.settings.notesListCollapsed = true;
   applyNotesListCollapsed();
 });
@@ -6531,22 +6567,14 @@ function setNoteFullscreen(on) {
   if (!layout) return;
   const isFullscreen = !!on;
   layout.classList.toggle('fullscreen-focus', isFullscreen);
-  const icon = document.getElementById('fullscreenBtnIcon');
-  const text = document.getElementById('fullscreenBtnText');
-  if (icon) icon.textContent = isFullscreen ? '⤓' : '⛶';
-  if (text) text.textContent = isFullscreen ? 'Thu nhỏ' : 'Toàn màn hình';
-  const inlineFs = document.getElementById('noteInlineFullscreenBtn');
-  if (inlineFs) inlineFs.textContent = isFullscreen ? '⤓' : '⛶';
+  ['noteInlineFullscreenBtn', 'noteMenuFullscreenBtn'].forEach(id => setBtnFace(document.getElementById(id), {
+    icon: isFullscreen ? 'shrink' : 'expand',
+    label: isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình',
+  }));
   window.notesInkApi?.syncCanvasSize?.();
   schedulePaginate(40);
 }
 
-document.getElementById('toggleNoteFullscreenBtn')?.addEventListener('click', () => {
-  const layout = document.getElementById('notesLayout');
-  const next = !(layout?.classList.contains('fullscreen-focus'));
-  setNoteFullscreen(next);
-  if (next) showToast('Nhấn Esc hoặc bấm nút ⤓ để thoát toàn màn hình', 'info');
-});
 document.getElementById('noteInlineFullscreenBtn')?.addEventListener('click', () => {
   const layout = document.getElementById('notesLayout');
   const next = !(layout?.classList.contains('fullscreen-focus'));
@@ -6555,7 +6583,7 @@ document.getElementById('noteInlineFullscreenBtn')?.addEventListener('click', ()
 
 // Escape: đóng modal đang mở trên cùng, hoặc thoát toàn màn hình
 // (Không đóng modal soạn thẻ/deck/thư mục bằng Esc để tránh mất nội dung đang gõ)
-const MODALS_CLOSE_ON_ESC = new Set(['confirmModal', 'deckDetailModal', 'shortcutsModal']);
+const MODALS_CLOSE_ON_ESC = new Set(['confirmModal', 'deckDetailModal', 'shortcutsModal', 'appShortcutsModal']);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     const openModals = [...document.querySelectorAll('.modal-overlay:not(.hidden)')];
@@ -6581,8 +6609,7 @@ function stopNoteTts() {
   noteTtsSession++; // vô hiệu hóa các đoạn còn chờ đọc
   noteTtsSpeaking = false;
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-  const b = document.getElementById('noteTtsBtn');
-  if (b) b.textContent = '🔊 Đọc';
+  setBtnFace(document.getElementById('noteTtsBtn'), { icon: 'sound', label: 'Đọc to' });
 }
 
 // Chrome tự ngắt giọng đọc sau ~15 giây nếu đọc 1 đoạn dài → chia nhỏ theo câu rồi đọc nối tiếp
@@ -6641,7 +6668,7 @@ function toggleNoteTts(btn, plainText = null) {
   const finish = () => {
     if (session !== noteTtsSession) return;
     noteTtsSpeaking = false;
-    if (btn) btn.textContent = '🔊 Đọc';
+    setBtnFace(btn, { icon: 'sound', label: 'Đọc to' });
   };
   let i = 0;
   const speakNext = () => {
@@ -6656,7 +6683,7 @@ function toggleNoteTts(btn, plainText = null) {
   };
 
   noteTtsSpeaking = true;
-  if (btn) btn.textContent = '⏹️ Dừng';
+  setBtnFace(btn, { icon: 'stop', label: 'Dừng đọc' });
   speakNext();
 }
 
@@ -7136,23 +7163,10 @@ function execNoteCmd(cmd, val = null) {
   triggerNoteAutoSave();
 }
 
-// Toggle custom format drawer (Paper Theme, Width, Font Family, Font Size, Headings)
-document.getElementById('toggleNoteFormatBarBtn')?.addEventListener('click', e => {
-  e.preventDefault();
-  e.stopPropagation();
-  const secondaryRow = document.getElementById('noteSecondaryToolbar');
-  const icon = document.getElementById('toggleFormatIcon');
-  const btn = document.getElementById('toggleNoteFormatBarBtn');
-  if (!secondaryRow) return;
-  const isHidden = secondaryRow.classList.toggle('hidden');
-  if (btn) btn.classList.toggle('active', !isHidden);
-  if (icon) icon.textContent = isHidden ? '▾' : '▴';
-});
-
 // Toolbar buttons (cả các mục trong menu thả xuống có data-cmd)
 document.getElementById('noteToolbar')?.addEventListener('click', e => {
   const btn = e.target.closest('.toolbar-btn, .toolbar-menu-item');
-  if (!btn || btn.id === 'highlightTriggerBtn' || btn.id === 'textColorTriggerBtn' || btn.id === 'insertChecklistBtn' || btn.id === 'insertCodeBlockBtn' || btn.id === 'toggleNoteFormatBarBtn') return;
+  if (!btn || btn.id === 'highlightTriggerBtn' || btn.id === 'textColorTriggerBtn' || btn.id === 'insertChecklistBtn' || btn.id === 'insertCodeBlockBtn') return;
   e.preventDefault();
   if (btn.dataset.cmd) {
     execNoteCmd(btn.dataset.cmd, btn.dataset.val || null);
@@ -7160,7 +7174,6 @@ document.getElementById('noteToolbar')?.addEventListener('click', e => {
 });
 
 // --- Basic Note Event Listeners ---
-document.getElementById('createNoteBtn')?.addEventListener('click', createNote);
 document.getElementById('emptyCreateNoteBtn')?.addEventListener('click', createNote);
 
 document.getElementById('deleteNoteBtn')?.addEventListener('click', async () => {
@@ -7216,7 +7229,7 @@ document.addEventListener('keydown', e => {
     clearTimeout(noteAutoSaveTimer);
     saveActiveNote();
     const statusEl = document.getElementById('noteSaveStatus');
-    if (statusEl) { statusEl.textContent = '✅ Đã lưu'; statusEl.classList.remove('saving'); }
+    if (statusEl) { statusEl.textContent = 'Đã lưu'; statusEl.classList.remove('saving'); }
   }
   showToast('Đã lưu (app cũng tự động lưu mọi thay đổi)', 'success');
 });
@@ -8044,7 +8057,8 @@ function init() {
   // Initialize server sync (async – runs in background after app renders)
   setTimeout(initServerSync, 300);
 
-  showToast('Nhấn ? để xem phím tắt', 'info');
+  // Máy tính bảng / điện thoại không có bàn phím → không nhắc
+  if (window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) showToast('Nhấn ? để xem phím tắt', 'info');
 }
 
 // Dữ liệu lớn hơn ~5MB không nằm trong localStorage mà chỉ ở IndexedDB (đọc bất đồng bộ).

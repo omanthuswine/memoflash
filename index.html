@@ -13,14 +13,68 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;1,400&family=Merriweather:ital,wght@0,400;0,700;1,300&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="style.css?v=12" />
-  <link rel="stylesheet" href="focus.css?v=12" />
-  <link rel="stylesheet" href="money.css?v=12" />
-  <link rel="stylesheet" href="enhancements.css?v=12" />
-  <link rel="stylesheet" href="notes-pro.css?v=12" />
+  <link rel="stylesheet" href="style.css?v=13" />
+  <link rel="stylesheet" href="focus.css?v=13" />
+  <link rel="stylesheet" href="money.css?v=13" />
+  <link rel="stylesheet" href="enhancements.css?v=13" />
+  <link rel="stylesheet" href="notes-pro.css?v=13" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
 </head>
 <body>
+<!-- Biểu tượng nét đơn cho trang Ghi chú, dùng qua svgIcon(tên) hoặc <use> -->
+<svg class="icon-sprite" aria-hidden="true">
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></symbol>
+  <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5M9 3h6l-1 7 4 4H6l4-4z"/></symbol>
+  <symbol id="i-toc" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5L5 20"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M8 4h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8M16 4h-2a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h2M9 12h6"/></symbol>
+  <symbol id="i-bar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11h-3"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a5.5 5.5 0 0 0 0 11h3"/></symbol>
+  <symbol id="i-marker" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.800 0l-5.200-5.200a2 2 0 0 1 0-2.800L14 4"/></symbol>
+  <symbol id="i-ul" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></symbol>
+  <symbol id="i-ol" viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.500-2-1"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M3 15h18M10 4v16"/></symbol>
+  <symbol id="i-sigma" viewBox="0 0 24 24"><path d="M18 5H6l6 7-6 7h12"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
+  <symbol id="i-rule" viewBox="0 0 24 24"><path d="M3 12h18M7 6h10M7 18h10"/></symbol>
+  <symbol id="i-fountain" viewBox="0 0 24 24"><path d="m12 19 7-7 3 3-7 7z"/><path d="m18 13-1.500-7.500L2 2l3.500 14.500L13 18z"/><path d="m2 2 7.600 7.600"/><circle cx="11" cy="11" r="2"/></symbol>
+  <symbol id="i-ballpoint" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.500 3.500a2.120 2.120 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.850 2.850 0 1 1 4 4L7.500 20.500 2 22l1.500-5.500z"/><path d="m15 5 4 4"/></symbol>
+  <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m7 21-4.300-4.300a2 2 0 0 1 0-2.800l9.600-9.600a2 2 0 0 1 2.800 0l5.600 5.600a2 2 0 0 1 0 2.800L13 21"/><path d="M22 21H7M5 11l9 9"/></symbol>
+  <symbol id="i-lasso" viewBox="0 0 24 24"><path d="M7 22a5 5 0 0 1-2-4"/><path d="M3.300 14A6.800 6.800 0 0 1 2 10c0-4.400 4.500-8 10-8s10 3.600 10 8-4.500 8-10 8a12 12 0 0 1-5-1"/><path d="M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></symbol>
+  <symbol id="i-shape" viewBox="0 0 24 24"><path d="M8.300 10a.7.7 0 0 1-.626-1.079L11.400 3a.7.7 0 0 1 1.198-.043L16.300 8.900a.7.7 0 0 1-.572 1.100z"/><rect x="3" y="14" width="7" height="7" rx="1"/><circle cx="17.500" cy="17.500" r="3.500"/></symbol>
+  <symbol id="i-textbox" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9h8M12 9v7"/></symbol>
+  <symbol id="i-laser" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h4l2 3h7a2 2 0 0 1 2 2v1"/><path d="M3 18l3-8h16l-3 8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-folder-plus" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10.500v6M9 13.500h6"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-file-plus" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M12 11v6M9 14h6"/></symbol>
+  <symbol id="i-file-pen" viewBox="0 0 24 24"><path d="M12 21H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h8l5 5v2M14 3v5h5M9 13h3"/><path d="m14.500 21 .5-3 4.500-4.500 2.500 2.500-4.500 4.500z"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.500V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.800 0-4.500-.86-5.990-2.340l-3.600-3.600a2 2 0 0 1 2.830-2.820L7 15"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 2 6.500L20.500 12 14 14.500 12 21l-2-6.500L3.500 12 10 9.500z"/></symbol>
+  <symbol id="i-space" viewBox="0 0 24 24"><path d="M4 4h16M4 20h16M12 8v8M9 13l3 3 3-3"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14"/></symbol>
+  <symbol id="i-tree-open" viewBox="0 0 24 24"><path d="m7 9 5-5 5 5M7 15l5 5 5-5"/></symbol>
+  <symbol id="i-tree-close" viewBox="0 0 24 24"><path d="m7 4 5 5 5-5M7 20l5-5 5 5"/></symbol>
+</svg>
 
 <!-- PERMISSION BANNER -->
 <div class="permission-banner hidden" id="permissionBanner">
@@ -364,7 +418,8 @@
 
           <div class="write-pad-section" id="writeInputWrap">
             <div class="write-toolbar">
-              <button type="button" class="btn btn-ghost btn-sm" id="writeUndoBtn" title="Hoàn tác nét vừa viết (Ctrl+Z)">↩ Hoàn tác</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="writeUndoBtn" title="Hoàn tác lần viết / tẩy gần nhất (Ctrl+Z)">↩ Hoàn tác</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="writeEraserBtn" aria-pressed="false" title="Tẩy nét viết nhầm: bấm rồi quẹt qua chỗ sai, bấm lại để viết tiếp">🧽 Tẩy</button>
               <button type="button" class="btn btn-ghost btn-sm" id="writeClearBtn" title="Xóa bảng viết">🗑️ Xóa</button>
               <button type="button" class="btn btn-ghost btn-sm" id="writeHintBtn" title="Gợi ý từng chữ cái">💡 Gợi ý</button>
               <button type="button" class="btn btn-ghost btn-sm" id="writePalmBtn" aria-pressed="false" title="Chỉ nhận bút cảm ứng (chống tì tay trên máy tính bảng)">✋ Chống tì tay</button>
@@ -510,55 +565,40 @@
 
   <!-- ========== NOTES ========== -->
   <section class="view" id="view-notes">
-    <div class="view-header note-main-header">
-      <div>
-        <h1 class="view-title">Ghi chú &amp; Sổ tay</h1>
-        <p class="view-subtitle">Ghi chép thông minh, tùy chọn giấy đẹp &amp; tự động ôn theo Spaced Repetition</p>
-      </div>
-      <div class="header-actions">
-        <button class="btn btn-ghost" id="toggleNoteSidebarBtn" title="Ẩn/Hiện danh sách ghi chú (mở rộng vùng viết)">
-          <span id="toggleNoteSidebarIcon">◀</span> <span id="toggleNoteSidebarText">Thu gọn DS</span>
-        </button>
-        <button class="btn btn-ghost" id="toggleNoteFullscreenBtn" title="Chế độ toàn màn hình Focus (phóng to cực đã mắt)">
-          <span id="fullscreenBtnIcon">⛶</span> <span id="fullscreenBtnText">Toàn màn hình</span>
-        </button>
-        <div class="note-template-wrap">
-          <button type="button" class="btn btn-ghost" id="noteTemplateBtn" title="Tạo ghi chú mới từ mẫu có sẵn">✨ Tạo từ mẫu ▾</button>
-          <div class="note-template-menu hidden" id="noteTemplateMenu">
-            <button type="button" data-tpl="ink">✍️ Sổ viết tay mới (Tablet/Bút)</button>
-            <button type="button" data-tpl="cornell">📐 Cornell Notes (2 cột + Tóm tắt)</button>
-            <button type="button" data-tpl="lecture">📚 Tóm tắt bài giảng</button>
-            <button type="button" data-tpl="weekly">🗓️ Tổng kết tuần</button>
-            <button type="button" data-tpl="blank">📝 Ghi chú văn bản trống</button>
-          </div>
-        </div>
-        <button class="btn btn-primary" id="createNoteBtn">+ Tạo ghi chú</button>
-      </div>
-    </div>
     <div class="notes-layout" id="notesLayout">
       <!-- Notes sidebar list -->
       <div class="notes-sidebar" id="notesSidebar">
         <div class="notes-sidebar-header">
           <div class="notes-drawer-head">
-            <span>📂 Danh sách ghi chú</span>
-            <button type="button" class="btn btn-ghost btn-xs" id="notesDrawerCloseBtn" title="Đóng danh sách">✕ Đóng</button>
-          </div>
-          <div class="notes-search-sort">
-            <div class="notes-search">
-              <input type="text" class="form-input" id="notesSearchInput" placeholder="🔍 Tìm tên, nội dung, #tag..." />
+            <span class="notes-drawer-title">Ghi chú</span>
+            <div class="note-template-wrap">
+              <div class="split-btn">
+                <button type="button" class="btn btn-primary btn-sm" id="notesQuickNewBtn" title="Tạo ghi chú mới trong thư mục đang chọn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Mới</button>
+                <button type="button" class="btn btn-primary btn-sm" id="noteTemplateBtn" title="Tạo từ mẫu có sẵn" aria-label="Tạo từ mẫu có sẵn"><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg></button>
+              </div>
+              <div class="note-template-menu hidden" id="noteTemplateMenu">
+                <button type="button" data-tpl="blank">Ghi chú văn bản trống</button>
+                <button type="button" data-tpl="ink">Sổ viết tay (bút)</button>
+                <button type="button" data-tpl="cornell">Cornell (2 cột + tóm tắt)</button>
+                <button type="button" data-tpl="lecture">Tóm tắt bài giảng</button>
+                <button type="button" data-tpl="weekly">Tổng kết tuần</button>
+              </div>
             </div>
-            <select class="form-input notes-sort-select" id="notesSortSelect" title="Sắp xếp danh sách ghi chú">
-              <option value="updated">🕒 Mới sửa</option>
-              <option value="created">✨ Mới tạo</option>
-              <option value="title">🔤 Tên A→Z</option>
-              <option value="due">🔥 Cần ôn</option>
-            </select>
+            <button type="button" class="ic-btn" id="notesDrawerCloseBtn" title="Đóng danh sách" aria-label="Đóng danh sách"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </div>
+          <div class="notes-search">
+            <input type="text" class="form-input" id="notesSearchInput" placeholder="Tìm tên, nội dung, #tag…" />
           </div>
           <div class="notes-smart-nav" id="notesSmartNav"></div>
           <div class="notes-exp-bar">
-            <button type="button" class="btn btn-ghost btn-xs" id="notesAddFolderBtn" title="Tạo thư mục mới">＋📁 Thư mục</button>
-            <button type="button" class="btn btn-ghost btn-xs" id="notesQuickNewBtn" title="Tạo ghi chú mới trong thư mục đang chọn">＋📝 Ghi chú</button>
-            <button type="button" class="btn btn-ghost btn-xs" id="notesExpandAllBtn" title="Mở rộng / Thu gọn tất cả thư mục">⊞</button>
+            <select class="notes-sort-select" id="notesSortSelect" title="Sắp xếp danh sách ghi chú">
+              <option value="updated">Mới sửa</option>
+              <option value="created">Mới tạo</option>
+              <option value="title">Tên A→Z</option>
+              <option value="due">Cần ôn trước</option>
+            </select>
+            <button type="button" class="ic-btn" id="notesAddFolderBtn" title="Tạo thư mục mới" aria-label="Tạo thư mục mới"><svg class="ic" aria-hidden="true"><use href="#i-folder-plus"/></svg></button>
+            <button type="button" class="ic-btn" id="notesExpandAllBtn" title="Mở / thu gọn tất cả thư mục"><svg class="ic" aria-hidden="true"><use href="#i-tree-open"/></svg></button>
           </div>
           <div class="notes-tag-cloud hidden" id="notesTagCloud"></div>
           <div class="notes-folder-select hidden">
@@ -573,80 +613,108 @@
       <!-- Note editor area -->
       <div class="note-editor-area" id="noteEditorArea">
         <div class="note-empty-state" id="noteEmptyState">
-          <div class="empty-icon">📝</div>
-          <p>Chọn hoặc tạo ghi chú mới để bắt đầu</p>
-          <button class="btn btn-primary btn-sm" id="emptyCreateNoteBtn" style="margin-top: .5rem;">+ Tạo ghi chú đầu tiên</button>
+          <svg class="ic empty-ic" aria-hidden="true"><use href="#i-file-pen"/></svg>
+          <p>Chọn một ghi chú hoặc tạo mới để bắt đầu</p>
+          <button type="button" class="btn btn-primary btn-sm" id="emptyCreateNoteBtn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Ghi chú mới</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="emptyOpenListBtn"><svg class="ic" aria-hidden="true"><use href="#i-panel"/></svg>Mở danh sách</button>
         </div>
         <div class="note-editor hidden" id="noteEditor">
           <!-- Editor Header -->
           <div class="note-editor-header">
-            <div class="note-crumb-row">
-              <div class="note-breadcrumb" id="noteBreadcrumb"></div>
-              <div class="note-mode-switch" id="noteModeSwitch" role="tablist" aria-label="Chế độ ghi chú">
-                <button type="button" class="mode-tab active" id="noteModeTextBtn">📝 Gõ chữ</button>
-                <button type="button" class="mode-tab" id="noteModeInkBtn">✍️ Viết tay</button>
+            <button type="button" class="ic-btn" id="noteInlineSidebarBtn" title="Mở / ẩn danh sách ghi chú" aria-label="Danh sách ghi chú"><svg class="ic" aria-hidden="true"><use href="#i-panel"/></svg></button>
+            <div class="note-head-main">
+              <input type="text" class="note-title-input" id="noteTitleInput" placeholder="Tiêu đề ghi chú…" />
+              <div class="note-sub-line">
+                <!-- Thư mục, nhãn và ôn tập: bấm để mở bảng chỉnh -->
+                <div class="toolbar-menu-wrap note-info-wrap">
+                  <button type="button" class="note-info-btn toolbar-menu-trigger" id="noteInfoBtn" data-menu="noteInfoPanel" title="Thư mục, nhãn và ôn tập"><span id="noteBreadcrumb"></span><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg></button>
+                  <div class="toolbar-popover toolbar-menu note-info-panel hidden" id="noteInfoPanel">
+                    <label class="menu-field"><span>Thư mục</span>
+                      <select class="toolbar-select" id="noteFolderSelect">
+                        <option value="">Chưa phân loại</option>
+                      </select>
+                    </label>
+                    <div class="menu-field"><span>Nhãn</span>
+                      <div class="note-tags-bar" id="noteTagsBar">
+                        <div class="note-tags-list" id="noteTagsList"></div>
+                        <input type="text" class="note-tag-input" id="noteTagInput" list="noteTagDatalist" placeholder="Thêm nhãn rồi Enter" maxlength="32" />
+                        <datalist id="noteTagDatalist"></datalist>
+                      </div>
+                    </div>
+                    <div class="menu-field"><span>Ôn tập</span>
+                      <div class="note-review-field">
+                        <label class="note-review-toggle" title="Bỏ tích nếu đây chỉ là ghi chú nháp – sẽ không xuất hiện trong danh sách ôn tập">
+                          <input type="checkbox" id="noteReviewToggle" checked /> Nhắc ôn ghi chú này
+                        </label>
+                        <div class="note-review-state">
+                          <span class="note-sr-pill" id="noteSrPill">Chưa ôn</span>
+                          <button class="note-sr-reset-btn" id="resetNoteSrMetaBtn" title="Đặt lại bộ đếm ngày học về Ngày 1" type="button">↺</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <span class="note-save-status" id="noteSaveStatus">Đã lưu</span>
               </div>
-              <button type="button" class="btn btn-ghost btn-xs active" id="noteInkVisBtn" title="Ẩn / Hiện lớp nét viết tay trên trang">👁️ Nét viết</button>
-              <button type="button" class="btn btn-ghost btn-xs active" id="noteFreeTypeBtn" title="Bấm vào bất kỳ dòng/chỗ trống nào trên giấy để gõ ngay (không đè vào chữ viết tay)">📍 Gõ mọi chỗ</button>
-              <button type="button" class="btn btn-ghost btn-xs" id="noteOutlineBtn" title="Mục lục đề mục H1–H3">📑 Mục lục</button>
             </div>
-            <div class="note-title-row">
-              <input type="text" class="note-title-input" id="noteTitleInput" placeholder="Tiêu đề ghi chú..." />
-              <div class="note-header-quick-actions">
-                <button class="btn btn-ghost btn-sm" id="noteInlineSidebarBtn" type="button" title="Mở / Ẩn danh sách ghi chú">📂 DS</button>
-                <button class="btn btn-ghost btn-sm" id="toggleNoteToolbarsBtn" type="button">▴ Thu gọn</button>
-                <button class="btn btn-ghost btn-sm" id="noteInlineFullscreenBtn" type="button" title="Toàn màn hình / Thu nhỏ">⛶</button>
-                <button class="btn btn-ghost btn-sm" id="pinNoteBtn" title="Ghim ghi chú lên đầu danh sách">📌 Ghim</button>
-                <button class="btn btn-ghost btn-sm" id="noteTtsBtn" title="Đọc to nội dung ghi chú (Text-to-Speech)">🔊 Đọc</button>
-                <button class="btn btn-ghost btn-sm" id="notePrintBtn" title="In hoặc xuất file PDF đẹp">🖨️ In / PDF</button>
-                <button class="btn btn-primary btn-sm" id="reviewThisNoteBtn" title="Ôn tập ghi chú này theo Spaced Repetition">📖 Ôn tập</button>
-                <button class="btn btn-danger btn-sm" id="deleteNoteBtn" title="Xóa ghi chú">🗑️ Xóa</button>
+            <div class="note-mode-switch" id="noteModeSwitch" role="tablist" aria-label="Chế độ ghi chú">
+              <button type="button" class="mode-tab active" id="noteModeTextBtn" title="Gõ chữ"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg><span>Gõ chữ</span></button>
+              <button type="button" class="mode-tab" id="noteModeInkBtn" title="Viết tay"><svg class="ic" aria-hidden="true"><use href="#i-ballpoint"/></svg><span>Viết tay</span></button>
+            </div>
+            <button type="button" class="ic-btn" id="reviewThisNoteBtn" title="Ôn tập ghi chú này" aria-label="Ôn tập ghi chú này"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg></button>
+            <button type="button" class="ic-btn" id="noteInlineFullscreenBtn" title="Toàn màn hình / thu nhỏ (Esc để thoát)" aria-label="Toàn màn hình"><svg class="ic" aria-hidden="true"><use href="#i-expand"/></svg></button>
+            <div class="toolbar-menu-wrap">
+              <button type="button" class="ic-btn toolbar-menu-trigger" data-menu="noteMoreMenu" id="noteMoreBtn" title="Thêm" aria-label="Thêm thao tác"><svg class="ic" aria-hidden="true"><use href="#i-dots"/></svg></button>
+              <div class="toolbar-popover toolbar-menu menu-right hidden" id="noteMoreMenu">
+                <button type="button" class="toolbar-menu-item menu-row phone-only" id="noteMenuReviewBtn"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg><span class="lbl">Ôn tập ghi chú này</span></button>
+                <button type="button" class="toolbar-menu-item menu-row phone-only" id="noteMenuFullscreenBtn"><svg class="ic" aria-hidden="true"><use href="#i-expand"/></svg><span class="lbl">Toàn màn hình</span></button>
+                <button type="button" class="toolbar-menu-item menu-row is-toggle" id="pinNoteBtn"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg><span class="lbl">Ghim lên đầu danh sách</span></button>
+                <button type="button" class="toolbar-menu-item menu-row is-toggle" id="noteOutlineBtn" title="Mục lục đề mục H1–H3"><svg class="ic" aria-hidden="true"><use href="#i-toc"/></svg><span class="lbl">Mục lục</span></button>
+                <button type="button" class="toolbar-menu-item menu-row" id="noteTtsBtn"><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg><span class="lbl">Đọc to</span></button>
+                <button type="button" class="toolbar-menu-item menu-row" id="noteCopyContentBtn"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span class="lbl">Sao chép toàn bộ chữ</span></button>
+                <span class="menu-sep"></span>
+                <button type="button" class="toolbar-menu-item menu-row" id="notePrintBtn"><svg class="ic" aria-hidden="true"><use href="#i-print"/></svg><span class="lbl">In / xuất PDF</span></button>
+                <button type="button" class="toolbar-menu-item menu-row" id="inkExportPngBtn"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span class="lbl">Xuất ảnh PNG</span></button>
+                <span class="menu-sep"></span>
+                <button type="button" class="toolbar-menu-item menu-row is-toggle" id="noteInkVisBtn" data-keep title="Ẩn / hiện lớp nét viết tay trên trang"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg><span class="lbl">Hiện nét viết tay</span></button>
+                <button type="button" class="toolbar-menu-item menu-row is-toggle" id="noteFreeTypeBtn" data-keep title="Bấm vào bất kỳ chỗ trống nào trên giấy để gõ ngay (không đè vào chữ viết tay)"><svg class="ic" aria-hidden="true"><use href="#i-cursor"/></svg><span class="lbl">Bấm đâu gõ đó</span></button>
+                <button type="button" class="toolbar-menu-item menu-row" id="toggleNoteToolbarsBtn"><svg class="ic" aria-hidden="true"><use href="#i-bar"/></svg><span class="lbl">Ẩn thanh công cụ</span></button>
+                <button type="button" class="toolbar-menu-item menu-row" id="noteShortcutsBtn"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg><span class="lbl">Phím tắt</span></button>
+                <span class="menu-sep"></span>
+                <button type="button" class="toolbar-menu-item menu-row danger" id="deleteNoteBtn"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span class="lbl">Xóa ghi chú</span></button>
               </div>
-            </div>
-            <div class="note-meta">
-              <select class="form-input note-folder-select" id="noteFolderSelect">
-                <option value="">📁 Chưa phân loại</option>
-              </select>
-              <label style="display:inline-flex;align-items:center;gap:.35rem;font-size:.8rem;color:var(--text-2);cursor:pointer;user-select:none;" title="Bỏ tích nếu đây chỉ là ghi chú nháp – sẽ không xuất hiện trong danh sách ôn tập">
-                <input type="checkbox" id="noteReviewToggle" checked style="width:15px;height:15px;accent-color:var(--primary);cursor:pointer;" />
-                Ôn tập
-              </label>
-              <div style="display:inline-flex;align-items:center;gap:.35rem;">
-                <span class="note-sr-pill" id="noteSrPill">Chưa ôn</span>
-                <button class="note-sr-reset-btn" id="resetNoteSrMetaBtn" title="Đặt lại bộ đếm ngày học về Ngày 1" type="button">↺</button>
-              </div>
-              <span class="note-save-status" id="noteSaveStatus">✅ Đã lưu</span>
-            </div>
-            <div class="note-tags-bar" id="noteTagsBar">
-              <span class="note-tags-lbl">🏷️</span>
-              <div class="note-tags-list" id="noteTagsList"></div>
-              <input type="text" class="note-tag-input" id="noteTagInput" list="noteTagDatalist" placeholder="+ Thêm #tag rồi Enter..." maxlength="32" />
-              <datalist id="noteTagDatalist"></datalist>
             </div>
           </div>
 
           <!-- Mục lục tự động (H1-H3) -->
           <div class="note-outline-panel hidden" id="noteOutlinePanel">
             <div class="note-outline-head">
-              <span>📑 Mục lục ghi chú</span>
+              <span>Mục lục</span>
               <button type="button" class="btn btn-ghost btn-xs" id="noteOutlineCloseBtn">✕</button>
             </div>
             <div class="note-outline-list" id="noteOutlineList"></div>
           </div>
 
-          <!-- Note Toolbar -->
+          <!-- Hai thanh công cụ (mỗi lúc chỉ hiện một, tùy chế độ) -->
+          <div class="note-toolbars">
           <div class="note-toolbar" id="noteToolbar">
-            <!-- Row 1: Primary Quick Actions -->
             <div class="toolbar-primary-row">
+              <div class="toolbar-group">
+                <button class="toolbar-btn" data-cmd="undo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg></button>
+                <button class="toolbar-btn" data-cmd="redo" title="Làm lại (Ctrl+Y)" aria-label="Làm lại"><svg class="ic" aria-hidden="true"><use href="#i-redo"/></svg></button>
+              </div>
+              <span class="toolbar-sep"></span>
               <!-- Kiểu đoạn: chữ thường / tiêu đề / trích dẫn -->
               <div class="toolbar-group toolbar-dropdown-wrap toolbar-menu-wrap">
-                <button class="toolbar-btn toolbar-menu-trigger" data-menu="blockStyleMenu" title="Kiểu đoạn: chữ thường, tiêu đề, trích dẫn">Tiêu đề <span class="menu-caret">▾</span></button>
+                <button class="toolbar-btn toolbar-menu-trigger" data-menu="blockStyleMenu" title="Kiểu đoạn: chữ thường, tiêu đề, trích dẫn">Kiểu <svg class="ic" aria-hidden="true"><use href="#i-down"/></svg></button>
                 <div class="toolbar-popover toolbar-menu hidden" id="blockStyleMenu">
                   <button class="toolbar-menu-item" data-cmd="p">Văn bản thường <small>Ctrl+Alt+0</small></button>
                   <button class="toolbar-menu-item menu-h1" data-cmd="h1">Tiêu đề 1 <small>Ctrl+Alt+1 · gõ "# "</small></button>
                   <button class="toolbar-menu-item menu-h2" data-cmd="h2">Tiêu đề 2 <small>Ctrl+Alt+2 · gõ "## "</small></button>
                   <button class="toolbar-menu-item menu-h3" data-cmd="h3">Tiêu đề 3 <small>Ctrl+Alt+3 · gõ "### "</small></button>
                   <button class="toolbar-menu-item" data-cmd="blockquote">“ Trích dẫn <small>gõ "&gt; " đầu dòng</small></button>
+                  <span class="menu-sep"></span>
+                  <button class="toolbar-menu-item" id="noteClearFormattingBtn">Xóa định dạng <small>Ctrl+\ · áp cho đoạn đang chọn</small></button>
                 </div>
               </div>
               <span class="toolbar-sep"></span>
@@ -663,13 +731,13 @@
               <!-- Multi-color Highlighter with Palette Popover -->
               <div class="toolbar-group toolbar-dropdown-wrap" id="hlDropdownContainer">
                 <button class="toolbar-btn toolbar-btn-highlight" id="highlightTriggerBtn" title="Bôi màu dạ quang bằng màu hiện tại (Ctrl+Shift+H)">
-                  <span class="hl-icon">🖍️</span>
+                  <svg class="ic" aria-hidden="true"><use href="#i-marker"/></svg>
                   <span class="hl-color-dot" id="hlCurrentDot" style="background:#fff59d;"></span>
                 </button>
-                <button class="toolbar-dropdown-arrow" id="highlightDropdownArrow" title="Chọn màu highlight khác">▾</button>
+                <button class="toolbar-dropdown-arrow" id="highlightDropdownArrow" title="Chọn màu dạ quang khác" aria-label="Chọn màu dạ quang"><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg></button>
                 <!-- Highlight Palette Popover -->
                 <div class="toolbar-popover highlight-popover hidden" id="highlightPalettePopover">
-                  <div class="popover-title">Màu dạ quang (Highlight):</div>
+                  <div class="popover-title">Màu dạ quang</div>
                   <div class="highlight-colors-grid">
                     <button class="hl-color-btn active" data-hl="rgba(255, 235, 59, 0.45)" style="background:#fff59d;" title="Vàng nắng"></button>
                     <button class="hl-color-btn" data-hl="rgba(76, 175, 80, 0.35)" style="background:#a7f3d0;" title="Xanh bơ mát"></button>
@@ -678,7 +746,7 @@
                     <button class="hl-color-btn" data-hl="rgba(244, 63, 94, 0.35)" style="background:#fecdd3;" title="Hồng đào"></button>
                     <button class="hl-color-btn" data-hl="rgba(249, 115, 22, 0.4)" style="background:#fed7aa;" title="Cam neon"></button>
                   </div>
-                  <button class="hl-clear-btn" id="clearHighlightBtn">✖ Xóa màu highlight</button>
+                  <button class="hl-clear-btn" id="clearHighlightBtn">Bỏ màu dạ quang</button>
                 </div>
               </div>
 
@@ -688,7 +756,7 @@
                   <span style="border-bottom: 3px solid #6c63ff; font-weight:700; padding: 0 2px;">A</span>
                 </button>
                 <div class="toolbar-popover textcolor-popover hidden" id="textColorPopover">
-                  <div class="popover-title">Màu chữ:</div>
+                  <div class="popover-title">Màu chữ</div>
                   <div class="highlight-colors-grid">
                     <button class="text-color-btn" data-color="inherit" style="background:#888;" title="Mặc định"></button>
                     <button class="text-color-btn" data-color="#e53935" style="background:#e53935;" title="Đỏ"></button>
@@ -703,161 +771,153 @@
 
               <!-- Lists -->
               <div class="toolbar-group">
-                <button class="toolbar-btn" data-cmd="insertUnorderedList" title="Danh sách chấm (Ctrl+Shift+8, hoặc gõ &quot;- &quot; đầu dòng)">• ≡</button>
-                <button class="toolbar-btn" data-cmd="insertOrderedList" title="Danh sách số (Ctrl+Shift+7, hoặc gõ &quot;1. &quot; đầu dòng)">1. ≡</button>
-                <button class="toolbar-btn" id="insertChecklistBtn" title="Checklist việc cần làm (Ctrl+Shift+9, hoặc gõ &quot;[] &quot; đầu dòng)">☑</button>
+                <button class="toolbar-btn" data-cmd="insertUnorderedList" title="Danh sách chấm (Ctrl+Shift+8, hoặc gõ &quot;- &quot; đầu dòng)" aria-label="Danh sách chấm"><svg class="ic" aria-hidden="true"><use href="#i-ul"/></svg></button>
+                <button class="toolbar-btn" data-cmd="insertOrderedList" title="Danh sách số (Ctrl+Shift+7, hoặc gõ &quot;1. &quot; đầu dòng)" aria-label="Danh sách số"><svg class="ic" aria-hidden="true"><use href="#i-ol"/></svg></button>
+                <button class="toolbar-btn" id="insertChecklistBtn" title="Checklist việc cần làm (Ctrl+Shift+9, hoặc gõ &quot;[] &quot; đầu dòng)" aria-label="Checklist"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></button>
               </div>
               <span class="toolbar-sep"></span>
 
-              <!-- Chèn: bảng, ảnh, công thức, code, đường kẻ -->
+              <!-- Chèn: ảnh, bảng, công thức, code, mẫu -->
               <div class="toolbar-group toolbar-dropdown-wrap toolbar-menu-wrap">
-                <button class="toolbar-btn toolbar-menu-trigger" data-menu="insertMenu" title="Chèn bảng, ảnh, công thức, khối code...">＋ Chèn <span class="menu-caret">▾</span></button>
+                <button class="toolbar-btn toolbar-menu-trigger" data-menu="insertMenu" title="Chèn bảng, ảnh, công thức, khối code, mẫu…"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span class="wide-only">Chèn</span> <svg class="ic" aria-hidden="true"><use href="#i-down"/></svg></button>
                 <div class="toolbar-popover toolbar-menu hidden" id="insertMenu">
-                  <button class="toolbar-menu-item" id="insertTableBtn">▦ Bảng <small>Ctrl+Alt+T · Tab ở ô cuối để thêm hàng</small></button>
-                  <button class="toolbar-menu-item" data-cmd="insertImage">🖼️ Ảnh từ máy tính <small>hoặc dán ảnh bằng Ctrl+V</small></button>
-                  <button class="toolbar-menu-item" id="insertMathBtn">∑ Công thức toán <small>Ctrl+Shift+E · nhấp đúp để sửa</small></button>
-                  <button class="toolbar-menu-item" id="insertCodeBlockBtn">&lt;/&gt; Khối code <small>gõ ``` rồi Enter</small></button>
-                  <button class="toolbar-menu-item" data-cmd="insertHorizontalRule">― Đường kẻ ngang <small>gõ --- rồi Enter</small></button>
+                  <button class="toolbar-menu-item menu-row" data-cmd="insertImage" title="Hoặc dán ảnh bằng Ctrl+V"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span class="lbl">Ảnh</span></button>
+                  <button class="toolbar-menu-item menu-row" id="insertTableBtn" title="Ctrl+Alt+T · Tab ở ô cuối để thêm hàng"><svg class="ic" aria-hidden="true"><use href="#i-table"/></svg><span class="lbl">Bảng</span></button>
+                  <button class="toolbar-menu-item menu-row" id="insertMathBtn" title="Ctrl+Shift+E · nhấp đúp để sửa"><svg class="ic" aria-hidden="true"><use href="#i-sigma"/></svg><span class="lbl">Công thức toán</span></button>
+                  <button class="toolbar-menu-item menu-row" id="insertCodeBlockBtn" title="Hoặc gõ ``` rồi Enter"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg><span class="lbl">Khối code</span></button>
+                  <button class="toolbar-menu-item menu-row" data-cmd="insertHorizontalRule" title="Hoặc gõ --- rồi Enter"><svg class="ic" aria-hidden="true"><use href="#i-rule"/></svg><span class="lbl">Đường kẻ ngang</span></button>
+                  <div class="popover-title menu-title">Mẫu có sẵn</div>
+                  <button class="toolbar-menu-item" data-template="tracker">Bảng theo dõi theo ngày <small>tích mỗi ngày, tự đếm số ngày đã xong</small></button>
+                  <button class="toolbar-menu-item" data-template="week">Kế hoạch tuần <small>mục tiêu tuần + việc từng ngày</small></button>
+                  <button class="toolbar-menu-item" data-template="paper">Đọc paper / tài liệu <small>ý tưởng, phương pháp, kết quả, hạn chế</small></button>
+                  <button class="toolbar-menu-item" data-template="cornell">Ghi chép Cornell <small>câu hỏi – ghi chép – tóm tắt, hợp để ôn</small></button>
+                  <button class="toolbar-menu-item" data-template="compare">Bảng so sánh <small>so sánh 2 phương pháp / lựa chọn</small></button>
                 </div>
               </div>
 
-              <!-- Mẫu ghi chú có sẵn -->
-              <div class="toolbar-group toolbar-dropdown-wrap toolbar-menu-wrap">
-                <button class="toolbar-btn toolbar-menu-trigger" data-menu="templateMenu" title="Chèn mẫu vào vị trí con trỏ trong ghi chú hiện tại">📋 Chèn mẫu <span class="menu-caret">▾</span></button>
-                <div class="toolbar-popover toolbar-menu hidden" id="templateMenu">
-                  <button class="toolbar-menu-item" data-template="tracker">✅ Bảng theo dõi theo ngày <small>tích mỗi ngày, tự đếm số ngày đã xong</small></button>
-                  <button class="toolbar-menu-item" data-template="week">🗓️ Kế hoạch tuần <small>mục tiêu tuần + việc từng ngày</small></button>
-                  <button class="toolbar-menu-item" data-template="paper">📄 Đọc paper / tài liệu <small>ý tưởng, phương pháp, kết quả, hạn chế</small></button>
-                  <button class="toolbar-menu-item" data-template="cornell">📚 Ghi chép Cornell <small>câu hỏi – ghi chép – tóm tắt, hợp để ôn</small></button>
-                  <button class="toolbar-menu-item" data-template="compare">⚖️ Bảng so sánh <small>so sánh 2 phương pháp / lựa chọn</small></button>
+              <!-- Giấy & phông chữ -->
+              <div class="toolbar-group toolbar-dropdown-wrap toolbar-menu-wrap toolbar-end">
+                <button class="toolbar-btn toolbar-menu-trigger" data-menu="noteSecondaryToolbar" title="Phông chữ, cỡ chữ, kiểu giấy và khổ trang"><b>Aa</b> <svg class="ic" aria-hidden="true"><use href="#i-down"/></svg></button>
+                <div class="toolbar-popover toolbar-menu menu-right hidden" id="noteSecondaryToolbar">
+                  <label class="menu-field"><span>Phông chữ</span>
+                    <select class="toolbar-select" id="noteFontFamilySelect">
+                      <option value="inter">Inter</option>
+                      <option value="merriweather">Merriweather</option>
+                      <option value="lora">Lora</option>
+                      <option value="caveat">Viết tay</option>
+                      <option value="fira">Fira Code</option>
+                    </select></label>
+                  <label class="menu-field"><span>Cỡ chữ</span>
+                    <select class="toolbar-select" id="noteFontSizeSelect">
+                      <option value="14">14px</option>
+                      <option value="16" selected>16px</option>
+                      <option value="18">18px</option>
+                      <option value="20">20px</option>
+                      <option value="22">22px</option>
+                    </select></label>
+                  <span class="menu-sep"></span>
+                  <label class="menu-field"><span>Màu giấy</span>
+                    <select class="toolbar-select" id="notePaperThemeSelect">
+                      <option value="modern">Trắng</option>
+                      <option value="sepia">Ngà ấm</option>
+                      <option value="mint">Xanh dịu mắt</option>
+                      <option value="dark">Bảng đen</option>
+                    </select></label>
+                  <label class="menu-field"><span>Dòng kẻ</span>
+                    <select class="toolbar-select" id="notePaperPatternSelect">
+                      <option value="none">Trơn</option>
+                      <option value="lined">Dòng kẻ</option>
+                      <option value="grid">Ô vuông</option>
+                      <option value="dot">Chấm bi</option>
+                      <option value="cornell">Cornell</option>
+                    </select></label>
+                  <label class="menu-field"><span>Trang</span>
+                    <select class="toolbar-select" id="notePageModeSelect" title="Chia thành từng trang A4 như Word, hoặc 1 trang cuộn liền">
+                      <option value="paged">Chia trang A4</option>
+                      <option value="scroll">Cuộn liền</option>
+                    </select></label>
+                  <label class="menu-field"><span>Khổ rộng</span>
+                    <select class="toolbar-select" id="notePageWidthSelect">
+                      <option value="standard">Vừa (820px)</option>
+                      <option value="wide">Rộng (1120px)</option>
+                      <option value="full">Tràn màn hình</option>
+                    </select></label>
                 </div>
-              </div>
-              <span class="toolbar-sep"></span>
-
-              <!-- Toggle Customize Drawer Button -->
-              <button class="toolbar-btn btn-toggle-customize" id="toggleNoteFormatBarBtn" title="Ẩn/Hiện tùy chỉnh Font chữ, Kiểu giấy và Khổ trang">
-                <span>🎨 Giấy &amp; Font</span>
-                <span id="toggleFormatIcon" style="font-size:0.75rem;margin-left:3px;">▾</span>
-              </button>
-            </div>
-
-            <!-- Row 2: Collapsible Customization Drawer -->
-            <div class="toolbar-secondary-row hidden" id="noteSecondaryToolbar">
-              <!-- Paper Theme & Pattern Selector (shared for typing & handwriting) -->
-              <div class="toolbar-group">
-                <span class="toolbar-label">Giấy:</span>
-                <select class="toolbar-select" id="notePaperThemeSelect" title="Chọn màu sắc trang giấy">
-                  <option value="modern">📄 Trắng</option>
-                  <option value="sepia">📜 Ngà ấm</option>
-                  <option value="mint">🌿 Xanh dịu mắt</option>
-                  <option value="dark">🌙 Bảng đen</option>
-                </select>
-                <select class="toolbar-select" id="notePaperPatternSelect" title="Dòng kẻ / Ô vuông cho cả gõ chữ lẫn viết tay">
-                  <option value="none">Trơn</option>
-                  <option value="lined">📝 Dòng kẻ</option>
-                  <option value="grid">📐 Ô vuông</option>
-                  <option value="dot">⠿ Chấm bi</option>
-                  <option value="cornell">📓 Cornell</option>
-                </select>
-              </div>
-              <span class="toolbar-sep"></span>
-
-              <!-- Page mode: chia trang như Word / cuộn liền -->
-              <div class="toolbar-group">
-                <span class="toolbar-label">Hiển thị:</span>
-                <select class="toolbar-select" id="notePageModeSelect" title="Chia thành từng trang A4 như Word, hoặc 1 trang cuộn liền">
-                  <option value="paged">📄 Chia trang A4</option>
-                  <option value="scroll">📜 Cuộn liền</option>
-                </select>
-              </div>
-              <span class="toolbar-sep"></span>
-
-              <!-- Page Width Selector -->
-              <div class="toolbar-group">
-                <span class="toolbar-label">Khổ:</span>
-                <select class="toolbar-select" id="notePageWidthSelect" title="Khổ rộng trang giấy">
-                  <option value="standard">📄 Vừa (820px)</option>
-                  <option value="wide">📖 Rộng (1120px)</option>
-                  <option value="full">🖥️ Tràn màn hình</option>
-                </select>
-              </div>
-              <span class="toolbar-sep"></span>
-
-              <!-- Font Family & Size -->
-              <div class="toolbar-group">
-                <span class="toolbar-label">Font:</span>
-                <select class="toolbar-select" id="noteFontFamilySelect" title="Chọn font chữ">
-                  <option value="inter">🔤 Inter</option>
-                  <option value="merriweather">📖 Merriweather</option>
-                  <option value="lora">📰 Lora</option>
-                  <option value="caveat">✍️ Viết tay</option>
-                  <option value="fira">💻 Fira Code</option>
-                </select>
-                <select class="toolbar-select" id="noteFontSizeSelect" title="Cỡ chữ">
-                  <option value="14">14px</option>
-                  <option value="16" selected>16px</option>
-                  <option value="18">18px</option>
-                  <option value="20">20px</option>
-                  <option value="22">22px</option>
-                </select>
               </div>
             </div>
           </div>
 
-          <!-- Unified Ink Toolbar (chỉ hiện khi bật ✍️ Viết tay, nằm ngay trên cùng tờ giấy) -->
+          <!-- Thanh viết tay (chỉ hiện khi bật Viết tay, nằm ngay trên cùng tờ giấy) -->
           <div class="ink-toolbar" id="inkToolbar">
-            <div class="ink-fav-pens" id="inkFavPens" title="Bút nhanh (nhấp đúp để lưu bút hiện tại)"></div>
+            <div class="ink-fav-pens" id="inkFavPens"></div>
             <div class="ink-tool-group">
-              <button type="button" class="ink-tool-btn active" data-ink-tool="fountain" title="Bút máy (thanh đậm theo lực nhấn/tốc độ)">🖋️ Bút máy</button>
-              <button type="button" class="ink-tool-btn" data-ink-tool="ballpoint" title="Bút bi nét đều mượt">🖊️ Bút bi</button>
-              <button type="button" class="ink-tool-btn" data-ink-tool="pencil" title="Bút chì phác thảo">✏️ Chì</button>
-              <button type="button" class="ink-tool-btn" data-ink-tool="highlighter" title="Dạ quang (nằm dưới chữ)">🖍️ Dạ quang</button>
-              <button type="button" class="ink-tool-btn" data-ink-tool="eraser" title="Tẩy thông minh">🧽 Tẩy</button>
-              <select class="toolbar-select hidden" id="inkEraserMode" title="Kiểu tẩy">
-                <option value="stroke">Tẩy cả nét</option>
-                <option value="partial">Tẩy từng phần</option>
-                <option value="lasso">⭕ Khoanh vùng để tẩy</option>
-                <option value="highlighter">Chỉ tẩy dạ quang</option>
-              </select>
-              <button type="button" class="ink-tool-btn" data-ink-tool="shape" title="Vẽ hình chuẩn">🔷 Hình</button>
-              <button type="button" class="ink-tool-btn" data-ink-tool="lasso" title="Khoanh vùng di chuyển / đổi màu / phóng to">🪢 Lasso</button>
-              <button type="button" class="ink-tool-btn" data-ink-tool="text" title="Chèn hộp chữ di chuyển tự do">🔤 Hộp chữ</button>
-              <button type="button" class="ink-tool-btn" data-ink-tool="laser" title="Bút Laser thuyết trình (tự mờ)">🔴 Laser</button>
+              <button type="button" class="ink-tool-btn" data-ink-tool="fountain" title="Bút máy (thanh đậm theo lực nhấn)" aria-label="Bút máy (thanh đậm theo lực nhấn)"><svg class="ic" aria-hidden="true"><use href="#i-fountain"/></svg></button>
+              <button type="button" class="ink-tool-btn" data-ink-tool="ballpoint" title="Bút bi" aria-label="Bút bi"><svg class="ic" aria-hidden="true"><use href="#i-ballpoint"/></svg></button>
+              <button type="button" class="ink-tool-btn" data-ink-tool="pencil" title="Bút chì" aria-label="Bút chì"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+              <button type="button" class="ink-tool-btn" data-ink-tool="highlighter" title="Dạ quang (nằm dưới chữ)" aria-label="Dạ quang (nằm dưới chữ)"><svg class="ic" aria-hidden="true"><use href="#i-marker"/></svg></button>
+              <button type="button" class="ink-tool-btn" data-ink-tool="eraser" title="Tẩy" aria-label="Tẩy"><svg class="ic" aria-hidden="true"><use href="#i-eraser"/></svg></button>
+              <button type="button" class="ink-tool-btn" data-ink-tool="lasso" title="Khoanh chọn để di chuyển / đổi màu / phóng to" aria-label="Khoanh chọn để di chuyển / đổi màu / phóng to"><svg class="ic" aria-hidden="true"><use href="#i-lasso"/></svg></button>
+              <button type="button" class="ink-tool-btn" data-ink-tool="shape" title="Vẽ hình" aria-label="Vẽ hình"><svg class="ic" aria-hidden="true"><use href="#i-shape"/></svg></button>
+              <button type="button" class="ink-tool-btn" data-ink-tool="text" title="Hộp chữ di chuyển tự do" aria-label="Hộp chữ di chuyển tự do"><svg class="ic" aria-hidden="true"><use href="#i-textbox"/></svg></button>
             </div>
-            <select class="toolbar-select hidden" id="inkShapeType" title="Chọn hình khối">
-              <option value="arrow">↗ Mũi tên</option>
-              <option value="line">╱ Đoạn thẳng</option>
-              <option value="rect">▭ Hình chữ nhật</option>
-              <option value="ellipse">◯ Hình tròn / Elip</option>
-              <option value="triangle">△ Tam giác</option>
-              <option value="axis">✚ Hệ trục Oxy</option>
+            <span class="toolbar-sep"></span>
+            <select class="toolbar-select hidden" id="inkEraserMode" title="Kiểu tẩy">
+              <option value="stroke">Cả nét</option>
+              <option value="partial">Từng phần</option>
+              <option value="lasso">Khoanh vùng</option>
+              <option value="highlighter">Chỉ dạ quang</option>
             </select>
-            <div class="ink-swatches" id="inkColorSwatches"></div>
-            <div class="ink-sizes" id="inkSizeBtns"></div>
-            <select class="toolbar-select" id="inkPaperThemeSelect" title="Đổi nền giấy nhanh ngay khi đang viết tay">
-              <option value="modern">📄 Trắng</option>
-              <option value="sepia">📜 Ngà</option>
-              <option value="mint">🌿 Xanh</option>
-              <option value="dark">🌙 Đen</option>
+            <select class="toolbar-select hidden" id="inkShapeType" title="Chọn hình">
+              <option value="arrow">Mũi tên</option>
+              <option value="line">Đoạn thẳng</option>
+              <option value="rect">Chữ nhật</option>
+              <option value="ellipse">Tròn / elip</option>
+              <option value="triangle">Tam giác</option>
+              <option value="axis">Trục Oxy</option>
             </select>
-            <select class="toolbar-select" id="inkPaperPatternSelect" title="Đổi dòng kẻ / ô vuông ngay khi đang viết tay">
-              <option value="none">Trơn</option>
-              <option value="lined">📝 Dòng kẻ</option>
-              <option value="grid">📐 Ô vuông</option>
-              <option value="dot">⠿ Chấm bi</option>
-              <option value="cornell">📓 Cornell</option>
-            </select>
-            <div class="ink-tool-group ink-right-ops">
-              <button type="button" class="ink-opt-btn" id="inkTypeHereBtn" title="Gõ chữ trực tiếp vào trang giấy này">⌨️ Gõ vào trang</button>
-              <button type="button" class="ink-opt-btn" id="inkInsertImgBtn" title="Chèn ảnh lên trang để viết chú thích đè lên">🖼️ Chèn ảnh</button>
-              <input type="file" id="inkInsertImgInput" accept="image/*" class="hidden" />
-              <button type="button" class="ink-opt-btn" id="inkExtendBtn" title="Thêm khoảng trống bên dưới để viết tiếp">＋ Khoảng viết</button>
-              <button type="button" class="ink-opt-btn active" id="inkSnapBtn" title="Giữ bút cuối nét 0.35s để tự nắn hình thông minh">✨ Tự nắn</button>
-              <button type="button" class="ink-opt-btn active" id="inkPalmBtn" title="Chế độ chống tì tay: Chỉ bút / Lọc tì tay / Tự do (bấm để đổi)">✋ Chỉ bút</button>
-              <button type="button" class="ink-opt-btn" id="inkUndoBtn" title="Hoàn tác (Ctrl+Z hoặc chạm 2 ngón)">↩</button>
-              <button type="button" class="ink-opt-btn" id="inkRedoBtn" title="Làm lại (Ctrl+Y)">↪</button>
-              <button type="button" class="ink-opt-btn" id="inkExportPngBtn" title="Tải xuống ảnh viết tay (PNG)">💾 PNG</button>
+            <!-- Rộng: dãy màu nằm ngang. Hẹp: gom vào một nút -->
+            <div class="toolbar-menu-wrap ink-color-wrap">
+              <button type="button" class="ic-btn toolbar-menu-trigger" data-menu="inkColorSwatches" title="Màu mực" aria-label="Màu mực"><i class="ink-cur-color"></i></button>
+              <div class="ink-swatches toolbar-popover toolbar-menu hidden" id="inkColorSwatches"></div>
             </div>
+            <div class="toolbar-menu-wrap ink-size-wrap">
+              <button type="button" class="ic-btn toolbar-menu-trigger" data-menu="inkSizeBtns" title="Cỡ nét" aria-label="Cỡ nét"><i class="ink-cur-size"></i></button>
+              <div class="ink-sizes toolbar-popover toolbar-menu hidden" id="inkSizeBtns"></div>
+            </div>
+            <div class="ink-right-ops">
+              <button type="button" class="ic-btn" id="inkUndoBtn" title="Hoàn tác (Ctrl+Z hoặc chạm 2 ngón)" aria-label="Hoàn tác"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg></button>
+              <button type="button" class="ic-btn" id="inkRedoBtn" title="Làm lại (Ctrl+Y)" aria-label="Làm lại"><svg class="ic" aria-hidden="true"><use href="#i-redo"/></svg></button>
+              <div class="toolbar-menu-wrap">
+                <button type="button" class="ic-btn toolbar-menu-trigger" data-menu="inkMoreMenu" id="inkMoreBtn" title="Giấy, chèn ảnh, chống tì tay…" aria-label="Thêm tùy chọn viết tay"><svg class="ic" aria-hidden="true"><use href="#i-dots"/></svg></button>
+                <div class="toolbar-popover toolbar-menu menu-right hidden" id="inkMoreMenu">
+                  <label class="menu-field"><span>Màu giấy</span>
+                    <select class="toolbar-select" id="inkPaperThemeSelect">
+                      <option value="modern">Trắng</option>
+                      <option value="sepia">Ngà</option>
+                      <option value="mint">Xanh</option>
+                      <option value="dark">Đen</option>
+                    </select></label>
+                  <label class="menu-field"><span>Dòng kẻ</span>
+                    <select class="toolbar-select" id="inkPaperPatternSelect">
+                      <option value="none">Trơn</option>
+                      <option value="lined">Dòng kẻ</option>
+                      <option value="grid">Ô vuông</option>
+                      <option value="dot">Chấm bi</option>
+                      <option value="cornell">Cornell</option>
+                    </select></label>
+                  <span class="menu-sep"></span>
+                  <button type="button" class="toolbar-menu-item menu-row" id="inkPalmBtn" data-keep><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg><span class="lbl">Chỉ nhận bút</span></button>
+                  <button type="button" class="toolbar-menu-item menu-row is-toggle" id="inkSnapBtn" data-keep title="Giữ bút yên ở cuối nét 0,35 giây để tự nắn thành hình chuẩn"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg><span class="lbl">Giữ bút để nắn hình</span></button>
+                  <span class="menu-sep"></span>
+                  <button type="button" class="toolbar-menu-item menu-row" id="inkTypeHereBtn"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg><span class="lbl">Gõ chữ vào trang này</span></button>
+                  <button type="button" class="toolbar-menu-item menu-row" id="inkInsertImgBtn"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span class="lbl">Chèn ảnh để viết đè lên</span></button>
+                  <button type="button" class="toolbar-menu-item menu-row" id="inkExtendBtn"><svg class="ic" aria-hidden="true"><use href="#i-space"/></svg><span class="lbl">Thêm khoảng trống bên dưới</span></button>
+                  <button type="button" class="toolbar-menu-item menu-row is-toggle" data-ink-tool="laser" title="Nét tự mờ, dùng khi thuyết trình"><svg class="ic" aria-hidden="true"><use href="#i-laser"/></svg><span class="lbl">Bút laser</span></button>
+                  <input type="file" id="inkInsertImgInput" accept="image/*" class="hidden" />
+                </div>
+              </div>
+            </div>
+          </div>
           </div>
 
           <!-- Note Paper Container & Content (gõ chữ + viết tay chung 1 tờ giấy) -->
@@ -952,23 +1012,16 @@
           <!-- Note Footer Status Bar with Word-like Page Zoom -->
           <div class="note-footer-bar">
             <div class="note-stats-text" id="noteWordCount">0 từ · 0 ký tự</div>
-            <div class="note-footer-actions">
-              <button class="note-footer-btn" id="noteCopyContentBtn" title="Sao chép toàn bộ văn bản">📋 Sao chép text</button>
-              <button class="note-footer-btn" id="noteClearFormattingBtn" title="Xóa định dạng đoạn chọn (Ctrl+\)">🧹 Xóa định dạng</button>
-              <button class="note-footer-btn" id="noteShortcutsBtn" title="Xem tất cả phím tắt (Ctrl+/)">⌨️ Phím tắt</button>
-            </div>
-
-            <!-- Word-like Page Zoom Bar -->
-            <div class="note-zoom-bar" id="noteZoomBar" title="Thu phóng trang giấy (Ctrl + cuộn chuột như Word)">
-              <span class="zoom-label">🔍 Cỡ giấy:</span>
-              <button class="zoom-btn" id="noteZoomOutBtn" title="Thu nhỏ trang (Ctrl + cuộn chuột xuống)">−</button>
-              <input type="range" min="50" max="200" step="5" value="100" class="zoom-slider" id="noteZoomSlider" title="Kéo thanh trượt để phóng to/thu nhỏ trang giấy như Word" />
-              <button class="zoom-btn" id="noteZoomInBtn" title="Phóng to trang (Ctrl + cuộn chuột lên)">+</button>
+            <!-- Thu phóng trang giấy kiểu Word -->
+            <div class="note-zoom-bar" id="noteZoomBar" title="Thu phóng trang giấy (Ctrl + cuộn chuột, hoặc chụm 2 ngón)">
+              <button class="zoom-btn" id="noteZoomOutBtn" title="Thu nhỏ trang" aria-label="Thu nhỏ trang">−</button>
+              <input type="range" min="50" max="200" step="5" value="100" class="zoom-slider" id="noteZoomSlider" title="Kéo để phóng to / thu nhỏ trang giấy" />
               <div class="zoom-input-wrap">
-                <input type="number" min="30" max="250" value="100" class="zoom-input" id="noteZoomInput" title="Nhập cỡ trang giấy theo % tùy ý (ấn Enter)" />
+                <input type="number" min="30" max="250" value="100" class="zoom-input" id="noteZoomInput" title="Nhập cỡ trang theo % rồi Enter" />
                 <span class="zoom-unit">%</span>
               </div>
-              <button class="zoom-reset-btn" id="noteZoomResetBtn" title="Đặt lại cỡ trang 100% chuẩn">100%</button>
+              <button class="zoom-btn" id="noteZoomInBtn" title="Phóng to trang" aria-label="Phóng to trang">+</button>
+              <button class="zoom-reset-btn" id="noteZoomResetBtn" title="Về cỡ chuẩn 100%">1:1</button>
             </div>
           </div>
         </div>
@@ -1784,11 +1837,11 @@
 </div>
 
 <!-- GLOBAL SHORTCUTS MODAL (?) -->
-<div class="modal-overlay hidden" id="shortcutsModal">
+<div class="modal-overlay hidden" id="appShortcutsModal">
   <div class="modal modal-large">
     <div class="modal-header">
       <h2 class="modal-title">⌨️ Phím tắt MemoFlash</h2>
-      <button class="modal-close" id="shortcutsModalClose">✕</button>
+      <button class="modal-close" id="appShortcutsModalClose">✕</button>
     </div>
     <div class="modal-body">
       <div class="shortcuts-grid">
@@ -1867,14 +1920,14 @@
 
 <div class="toast-container" id="toastContainer"></div>
 <script src="vendor/katex/katex.min.js"></script>
-<script src="app.js?v=12"></script>
-<script src="study-write.js?v=12"></script>
-<script src="notes-organizer.js?v=12"></script>
-<script src="notes-ink.js?v=12"></script>
-<script src="focus.js?v=12"></script>
-<script src="focus-plan.js?v=12"></script>
-<script src="money.js?v=12"></script>
-<script src="enhancements.js?v=12"></script>
-<script src="gdrive-sync.js?v=12"></script>
+<script src="app.js?v=13"></script>
+<script src="study-write.js?v=13"></script>
+<script src="notes-organizer.js?v=13"></script>
+<script src="notes-ink.js?v=13"></script>
+<script src="focus.js?v=13"></script>
+<script src="focus-plan.js?v=13"></script>
+<script src="money.js?v=13"></script>
+<script src="enhancements.js?v=13"></script>
+<script src="gdrive-sync.js?v=13"></script>
 </body>
 </html>

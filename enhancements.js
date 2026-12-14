@@ -513,21 +513,21 @@
 
   // ─────────────────────────── 4. Bảng phím tắt toàn cục (?) ───────────────────────────
   function openShortcutsModal() {
-    const m = $('shortcutsModal');
+    const m = $('appShortcutsModal');
     if (!m) return;
-    if (typeof openModal === 'function') openModal('shortcutsModal');
+    if (typeof openModal === 'function') openModal('appShortcutsModal');
     else m.classList.remove('hidden');
   }
   function closeShortcutsModal() {
-    const m = $('shortcutsModal');
+    const m = $('appShortcutsModal');
     if (!m) return;
-    if (typeof closeModal === 'function') closeModal('shortcutsModal');
+    if (typeof closeModal === 'function') closeModal('appShortcutsModal');
     else m.classList.add('hidden');
   }
   $('openShortcutsBtn')?.addEventListener('click', openShortcutsModal);
-  $('shortcutsModalClose')?.addEventListener('click', closeShortcutsModal);
-  $('shortcutsModal')?.addEventListener('click', e => {
-    if (e.target === $('shortcutsModal')) closeShortcutsModal();
+  $('appShortcutsModalClose')?.addEventListener('click', closeShortcutsModal);
+  $('appShortcutsModal')?.addEventListener('click', e => {
+    if (e.target === $('appShortcutsModal')) closeShortcutsModal();
   });
 
   // Phím tắt toàn cục: Ctrl+K, ? và Esc
@@ -545,7 +545,7 @@
         closeCmdPalette();
         return;
       }
-      if ($('shortcutsModal') && !$('shortcutsModal').classList.contains('hidden')) {
+      if ($('appShortcutsModal') && !$('appShortcutsModal').classList.contains('hidden')) {
         e.preventDefault();
         closeShortcutsModal();
       }
