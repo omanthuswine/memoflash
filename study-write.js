@@ -34,7 +34,12 @@
   };
 
   try {
-    state.palmRejection = localStorage.getItem(PALM_STORAGE_KEY) === '1';
+    const savedPalm = localStorage.getItem(PALM_STORAGE_KEY);
+    if (savedPalm !== null) {
+      state.palmRejection = savedPalm === '1';
+    } else if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      state.palmRejection = !!window.matchMedia('(pointer: coarse)').matches;
+    }
   } catch (_) {}
 
   const $ = id => document.getElementById(id);
@@ -380,10 +385,11 @@
     ctx.save();
     ctx.lineWidth = 1;
 
-    // Cap line (24%) & descender line (88%)
+    // Two comfortable writing rows so multi-word answers & Vietnamese meanings fit cleanly
+    // Row 1: dashed midline (24%) + solid baseline (42%)
     ctx.strokeStyle = faint;
     ctx.setLineDash([4, 6]);
-    for (const yRatio of [0.24, 0.48, 0.88]) {
+    for (const yRatio of [0.24, 0.66]) {
       const y = Math.round(h * yRatio) + 0.5;
       ctx.beginPath();
       ctx.moveTo(14, y);
@@ -391,15 +397,17 @@
       ctx.stroke();
     }
 
-    // Main writing baseline (74%)
-    const baseY = Math.round(h * 0.74) + 0.5;
+    // Solid baselines (Row 1 at 42%, Row 2 at 84%)
     ctx.setLineDash([]);
     ctx.strokeStyle = base;
-    ctx.lineWidth = 1.25;
-    ctx.beginPath();
-    ctx.moveTo(14, baseY);
-    ctx.lineTo(w - 14, baseY);
-    ctx.stroke();
+    ctx.lineWidth = 1.2;
+    for (const yRatio of [0.42, 0.84]) {
+      const y = Math.round(h * yRatio) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(14, y);
+      ctx.lineTo(w - 14, y);
+      ctx.stroke();
+    }
 
     ctx.restore();
   }
@@ -863,6 +871,20 @@
       studyState.isAnswerShown = true;
     }
 
+    if (typeof cardBeforeSessionRating === 'function' && typeof previewInterval === 'function') {
+      const base = cardBeforeSessionRating(card);
+      const intervalMap = [
+        ['writeRatingAgainNext', 1],
+        ['writeRatingHardNext', 2],
+        ['writeRatingGoodNext', 3],
+        ['writeRatingEasyNext', 4],
+      ];
+      for (const [elId, rating] of intervalMap) {
+        const el = $(elId);
+        if (el) el.textContent = previewInterval(base, rating);
+      }
+    }
+
     const dir = typeof studyDirection !== 'undefined' ? studyDirection : 'back-to-front';
     if (dir === 'back-to-front' && typeof autoPlayCardAudio === 'function') {
       autoPlayCardAudio(card);
@@ -1030,6 +1052,7 @@
     revealAnswer,
     undo: undoStroke,
     clear: clearPad,
+    cancelPending: cancelRecognition,
     setLang,
     togglePalmRejection,
     showHint,

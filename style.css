@@ -2639,7 +2639,7 @@ body.app-loading::after {
 
 /* Print styling */
 @media print {
-  .sidebar, .note-toolbar, .note-editor-header, .note-footer-bar, .notes-sidebar, .note-image-floating-bar, .header-actions {
+  .sidebar, .note-toolbar, .ink-toolbar, .note-editor-header, .note-footer-bar, .notes-sidebar, .note-image-floating-bar, .header-actions, .note-outline-panel, .note-review-bar, .ink-lasso-bar, .ink-tb-bar, .note-page-counter, .note-tags-bar, .note-crumb-row {
     display: none !important;
   }
   .notes-layout {

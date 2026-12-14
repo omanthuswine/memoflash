@@ -11,7 +11,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const INK_W = 1000; // Hệ tọa độ chuẩn ngang của trang giấy (dọc giữ đúng tỉ lệ 1:1)
-  const COLORS = ['#111827', '#2563eb', '#dc2626', '#16a34a', '#9333ea', '#f59e0b'];
+  const COLORS = ['#111827', '#f8fafc', '#2563eb', '#dc2626', '#16a34a', '#9333ea', '#f59e0b'];
   const HL_COLORS = ['#fde047', '#86efac', '#93c5fd', '#f9a8d4', '#fdba74', '#c4b5fd'];
   const SIZES = [2, 4, 7, 13];
   const PALM_KEY = 'memoflash_ink_palm';
@@ -44,6 +44,7 @@
   })();
 
   let activeNoteId = '';
+  let dirtyNoteId = '';
   let saveTimer = 0;
   const historyMap = new Map(); // noteId -> { undo: string[], redo: string[] }
 
@@ -1608,9 +1609,14 @@
 
   // ── Lưu tự động (đồng bộ IndexedDB + PC + Google Drive) ─────────
   function flushInkSave() {
+    if (!saveTimer && !dirtyNoteId) return;
     clearTimeout(saveTimer);
     saveTimer = 0;
-    const note = activeNote();
+    const targetId = dirtyNoteId;
+    dirtyNoteId = '';
+    const note = (targetId && typeof db !== 'undefined' && Array.isArray(db.notes)
+      ? db.notes.find(n => n.id === targetId)
+      : null) || activeNote();
     if (!note) return;
     note.updatedAt = new Date().toISOString();
     saveDB?.();
@@ -1621,10 +1627,39 @@
   }
 
   function scheduleSave() {
+    const n = activeNote();
+    dirtyNoteId = n?.id || activeNoteId || '';
     const st = $('noteSaveStatus');
     if (st) { st.textContent = '💾 Đang lưu nét viết…'; st.classList.add('saving'); }
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flushInkSave, 650);
+  }
+
+  function shouldAutoCreateFreeBox(note, isDoubleClick = false) {
+    if (!note) return false;
+    if (isDoubleClick) return true;
+    if (!freeType) return false;
+    const hasLines = Boolean(note.paperPattern && note.paperPattern !== 'none');
+    const hasStrokes = Boolean(note.ink && Array.isArray(note.ink.strokes) && note.ink.strokes.length > 0);
+    return hasLines || hasStrokes;
+  }
+
+  function onPaperThemeChanged(theme) {
+    const normTheme = theme || activeNote()?.paperTheme || 'modern';
+    let colorChanged = false;
+    if (normTheme === 'dark' && curColor.toLowerCase() === '#111827') {
+      curColor = '#f8fafc';
+      colorChanged = true;
+    } else if (normTheme !== 'dark' && curColor.toLowerCase() === '#f8fafc') {
+      curColor = '#111827';
+      colorChanged = true;
+    }
+    const selTheme = $('inkPaperThemeSelect');
+    if (selTheme) selTheme.value = normTheme;
+    const selPat = $('inkPaperPatternSelect');
+    if (selPat) selPat.value = activeNote()?.paperPattern || 'none';
+    if (colorChanged) renderPaletteAndSizes();
+    redrawMain();
   }
 
   // ── Gõ chữ & Dán Ctrl+V ảnh/văn bản ngay cả khi đang ở chế độ Viết tay ──
@@ -1719,11 +1754,136 @@
     reader.readAsDataURL(file);
   }
 
+  function drawExportPaperPattern(ctx, note, logW, logH, scale) {
+    const pat = note?.paperPattern || 'none';
+    if (pat === 'none') return;
+    const dark = note?.paperTheme === 'dark';
+    const stepLined = 32 / (scale || 1);
+    const stepGrid = 28 / (scale || 1);
+    const stepDot = 24 / (scale || 1);
+
+    ctx.save();
+    if (pat === 'lined' || pat === 'cornell') {
+      ctx.strokeStyle = dark ? 'rgba(148,163,184,0.2)' : 'rgba(148,163,184,0.28)';
+      ctx.lineWidth = 1;
+      for (let y = stepLined; y < logH; y += stepLined) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(logW, y); ctx.stroke();
+      }
+      const marginX = pat === 'cornell' ? logW * 0.28 : 74 / (scale || 1);
+      ctx.strokeStyle = pat === 'cornell' ? 'rgba(99,102,241,0.32)' : 'rgba(244,63,94,0.3)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(marginX, 0); ctx.lineTo(marginX, logH); ctx.stroke();
+    } else if (pat === 'grid') {
+      ctx.strokeStyle = dark ? 'rgba(148,163,184,0.18)' : 'rgba(148,163,184,0.24)';
+      ctx.lineWidth = 1;
+      for (let x = stepGrid; x < logW; x += stepGrid) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, logH); ctx.stroke();
+      }
+      for (let y = stepGrid; y < logH; y += stepGrid) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(logW, y); ctx.stroke();
+      }
+    } else if (pat === 'dot') {
+      ctx.fillStyle = dark ? 'rgba(148,163,184,0.36)' : 'rgba(148,163,184,0.48)';
+      for (let y = stepDot; y < logH; y += stepDot) {
+        for (let x = stepDot; x < logW; x += stepDot) {
+          ctx.beginPath(); ctx.arc(x, y, 1.4, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawExportRichContent(ctx, sheet, logH, darkPaper) {
+    const nc = $('noteContent');
+    if (!nc || !sheet || typeof sheet.getBoundingClientRect !== 'function') return;
+    const sheetRect = sheet.getBoundingClientRect();
+    if (!sheetRect || !sheetRect.width || !sheetRect.height) return;
+    const sx = sheetRect.width / INK_W;
+    const sy = sheetRect.height / (logH || 1);
+    const toLogX = px => (px - sheetRect.left) / sx;
+    const toLogY = py => (py - sheetRect.top) / sy;
+
+    // 1. Chèn ảnh từ #noteContent theo vị trí thực tế trên trang
+    nc.querySelectorAll('img').forEach(img => {
+      if (!img.complete || !img.naturalWidth) return;
+      try {
+        const r = img.getBoundingClientRect();
+        if (r.width > 2 && r.height > 2) {
+          ctx.drawImage(img, toLogX(r.left), toLogY(r.top), r.width / sx, r.height / sy);
+        }
+      } catch (_) {}
+    });
+
+    // 2. Vẽ các dòng văn bản từ #noteContent theo tọa độ ClientRects
+    if (typeof document.createTreeWalker !== 'function' || typeof document.createRange !== 'function') return;
+    const walker = document.createTreeWalker(nc, NodeFilter.SHOW_TEXT);
+    ctx.save();
+    ctx.textBaseline = 'top';
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!node.data || !node.data.trim()) continue;
+      const parent = node.parentElement;
+      if (parent?.closest?.('.katex-mathml')) continue;
+      const cs = typeof window.getComputedStyle === 'function' && parent ? window.getComputedStyle(parent) : null;
+      const fontSz = parseFloat(cs?.fontSize) || 16;
+      const fontWeight = cs?.fontWeight || '500';
+      const fontFam = cs?.fontFamily || '"Plus Jakarta Sans", Inter, sans-serif';
+      const noteZoom = Number(document.getElementById('noteZoomInput')?.value) || 100;
+      const effScale = (sx / (noteZoom / 100)) || 1;
+      ctx.font = `${fontWeight} ${round1(fontSz / effScale)}px ${fontFam}`;
+      ctx.fillStyle = cs?.color || (darkPaper ? '#f3f5fb' : '#111827');
+
+      const words = node.data.split(/(\s+)/);
+      let offset = 0;
+      let lineBuf = '';
+      let lineX = null;
+      let lineY = null;
+      const flushLine = () => {
+        if (lineBuf && lineX !== null && lineY !== null) {
+          ctx.fillText(lineBuf, lineX, lineY);
+        }
+        lineBuf = '';
+        lineX = null;
+        lineY = null;
+      };
+      for (const part of words) {
+        const len = part.length;
+        if (!len) continue;
+        if (!part.trim()) {
+          if (lineBuf) lineBuf += part;
+          offset += len;
+          continue;
+        }
+        try {
+          const rg = document.createRange();
+          rg.setStart(node, offset);
+          rg.setEnd(node, offset + len);
+          const rect = rg.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            const wx = toLogX(rect.left);
+            const wy = toLogY(rect.top);
+            if (lineY !== null && Math.abs(wy - lineY) > fontSz / (sy * 1.4)) {
+              flushLine();
+            }
+            if (lineX === null) {
+              lineX = wx;
+              lineY = wy;
+            }
+            lineBuf += part;
+          }
+        } catch (_) {}
+        offset += len;
+      }
+      flushLine();
+    }
+    ctx.restore();
+  }
+
   async function exportPng() {
     const note = activeNote();
     const ink = curInk();
     if (!note || !ink) return;
-    const { w, h, scale } = sheetMetrics();
+    const { sheet, w, h, scale, logH } = sheetMetrics();
     const c = document.createElement('canvas');
     const outScale = 1.5;
     c.width = Math.round(w * outScale);
@@ -1734,6 +1894,10 @@
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.scale(outScale * scale, outScale * scale);
     const darkPaper = note.paperTheme === 'dark';
+
+    drawExportPaperPattern(ctx, note, INK_W, logH, scale);
+    drawExportRichContent(ctx, sheet, logH, darkPaper);
+
     (ink.strokes || []).forEach(s => { if (s.tool === 'highlighter') drawStrokePath(ctx, s, darkPaper); });
     (ink.strokes || []).forEach(s => { if (s.tool !== 'highlighter' && s.kind !== 'tape') drawStrokePath(ctx, s, darkPaper); });
     (ink.strokes || []).forEach(s => { if (s.kind === 'tape') drawStrokePath(ctx, s, darkPaper); });
@@ -1748,7 +1912,7 @@
     a.href = c.toDataURL('image/png');
     a.download = `${(note.title || 'memoflash').replace(/[^a-z0-9_\-\u00C0-\u024F ]+/gi, '_')}.png`;
     a.click();
-    if (typeof showToast === 'function') showToast('🖼️ Đã xuất ảnh nét viết tay (PNG)!', 'success');
+    if (typeof showToast === 'function') showToast('🖼️ Đã xuất trọn vẹn trang ghi chú (PNG)!', 'success');
   }
 
   // ── Chuyển chế độ Văn bản ↔ Viết tay trên cùng 1 tờ giấy ────────
@@ -1780,6 +1944,7 @@
       resumeInkDrawing();
     }
     ensureUnifiedInk(note);
+    onPaperThemeChanged(note.paperTheme || 'modern');
     const b = bridge();
     const hasText = Boolean(b?.getNoteFullText?.(note).trim() || note.content?.includes('<img'));
     const hasInk = (note.ink?.strokes?.length || 0) > 0 || (note.ink?.texts?.length || 0) > 0;
@@ -1795,7 +1960,7 @@
     const icons = { fountain: '🖋️', ballpoint: '🖊️', pencil: '✏️', highlighter: '🖍️' };
     el.innerHTML = favPens.map((f, i) => {
       const act = curTool === f.tool && curColor.toLowerCase() === f.color.toLowerCase() && curSize === f.size;
-      return `<button type="button" class="ink-fav-btn${act ? ' active' : ''}" data-fav-idx="${i}" title="Bút nhanh ${i + 1} (nhấp đúp để lưu bút hiện tại vào ô này)"><span class="ink-fav-dot" style="background:${f.color}"></span><span>${icons[f.tool] || '🖊️'}</span></button>`;
+      return `<button type="button" class="ink-fav-btn${act ? ' active' : ''}" data-fav-idx="${i}" title="Bút nhanh ${i + 1} (nhấp đúp hoặc nhấn giữ để lưu bút hiện tại)"><span class="ink-fav-dot" style="background:${f.color}"></span><span>${icons[f.tool] || '🖊️'}</span></button>`;
     }).join('');
   }
 
@@ -1829,6 +1994,8 @@
     $('noteFreeTypeBtn')?.classList.toggle('active', freeType);
     $('noteInkOverlay')?.classList.toggle('text-tool-active', curTool === 'text');
     const note = activeNote(), h = histFor(note?.id);
+    if ($('inkPaperThemeSelect') && note) $('inkPaperThemeSelect').value = note.paperTheme || 'modern';
+    if ($('inkPaperPatternSelect') && note) $('inkPaperPatternSelect').value = note.paperPattern || 'none';
     if ($('inkUndoBtn')) $('inkUndoBtn').disabled = !h.undo.length;
     if ($('inkRedoBtn')) $('inkRedoBtn').disabled = !h.redo.length;
 
@@ -1855,9 +2022,20 @@
       }
     });
 
+    let longPressTimer = 0;
+    let skipNextFavClick = false;
+    const saveFavSlot = idx => {
+      if (!['fountain', 'ballpoint', 'pencil', 'highlighter'].includes(curTool)) return;
+      favPens[idx] = { tool: curTool, color: curColor, size: curSize };
+      try { localStorage.setItem(FAVS_KEY, JSON.stringify(favPens)); } catch {}
+      renderFavPens();
+      if (typeof showToast === 'function') showToast(`⭐ Đã lưu vào Bút nhanh ${idx + 1}`, 'success');
+    };
+
     $('inkToolbar')?.addEventListener('click', e => {
       const fav = e.target.closest('[data-fav-idx]');
       if (fav) {
+        if (skipNextFavClick) { skipNextFavClick = false; return; }
         resumeInkDrawing();
         const f = favPens[Number(fav.dataset.favIdx)];
         if (f) {
@@ -1885,15 +2063,38 @@
       if (sz) { resumeInkDrawing(); curSize = Number(sz.dataset.inkSize) || 4; renderPaletteAndSizes(); }
     });
 
-    // Nhấp đúp ô Bút yêu thích để lưu cài đặt bút hiện tại vào ô đó
+    // Nhấp đúp hoặc nhấn giữ (500ms trên tablet) ô Bút yêu thích để lưu cài đặt bút hiện tại
     $('inkFavPens')?.addEventListener('dblclick', e => {
       const fav = e.target.closest('[data-fav-idx]');
-      if (!fav || !['fountain', 'ballpoint', 'pencil', 'highlighter'].includes(curTool)) return;
-      const idx = Number(fav.dataset.favIdx);
-      favPens[idx] = { tool: curTool, color: curColor, size: curSize };
-      try { localStorage.setItem(FAVS_KEY, JSON.stringify(favPens)); } catch {}
-      renderFavPens();
-      if (typeof showToast === 'function') showToast(`⭐ Đã lưu vào Bút nhanh ${idx + 1}`, 'success');
+      if (fav) saveFavSlot(Number(fav.dataset.favIdx));
+    });
+    $('inkFavPens')?.addEventListener('pointerdown', e => {
+      const fav = e.target.closest('[data-fav-idx]');
+      if (!fav) return;
+      clearTimeout(longPressTimer);
+      longPressTimer = setTimeout(() => {
+        skipNextFavClick = true;
+        saveFavSlot(Number(fav.dataset.favIdx));
+      }, 500);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => {
+      $('inkFavPens')?.addEventListener(ev, () => clearTimeout(longPressTimer));
+    });
+
+    // Đổi nhanh nền giấy & dòng kẻ ngay trên thanh viết tay
+    $('inkPaperThemeSelect')?.addEventListener('change', e => {
+      const mainSel = $('notePaperThemeSelect');
+      if (mainSel) {
+        mainSel.value = e.target.value;
+        mainSel.dispatchEvent(new Event('change'));
+      }
+    });
+    $('inkPaperPatternSelect')?.addEventListener('change', e => {
+      const mainSel = $('notePaperPatternSelect');
+      if (mainSel) {
+        mainSel.value = e.target.value;
+        mainSel.dispatchEvent(new Event('change'));
+      }
     });
 
     $('inkColorSwatches')?.addEventListener('input', e => {
@@ -1935,11 +2136,12 @@
     // Dán Ctrl+V hoạt động ngay cả khi đang ở chế độ Viết tay
     document.addEventListener('paste', handleGlobalPasteInInk);
 
-    // Khi đang ở Gõ chữ: chạm bằng bút cảm ứng thật tự chuyển sang Viết tay; chạm vào Băng che tự lật mở
+    // Chạm bằng bút cảm ứng thật → tự chuyển/quay lại chế độ Viết tay ngay cả khi đang gõ chữ
     const sheet = $('notePaperSheet');
     sheet?.addEventListener('pointerdown', e => {
-      if (e.pointerType === 'pen' && curMode === 'text') {
-        setMode('ink');
+      if (e.pointerType === 'pen') {
+        if (curMode === 'text') setMode('ink');
+        else if (curMode === 'ink' && typingPassthrough) resumeInkDrawing();
       }
     });
     sheet?.addEventListener('click', e => {
@@ -1956,7 +2158,17 @@
         scheduleSave();
         return;
       }
-      if (freeType && isClickOnEmptyPaper(e)) {
+      if (shouldAutoCreateFreeBox(note, false) && isClickOnEmptyPaper(e)) {
+        createFreeTextBox(pt.x, pt.y, note, true);
+      }
+    });
+    sheet?.addEventListener('dblclick', e => {
+      if (curMode !== 'text' && !typingPassthrough) return;
+      const note = activeNote();
+      const ink = curInk();
+      if (!note || !ink) return;
+      if (shouldAutoCreateFreeBox(note, true) && isClickOnEmptyPaper(e)) {
+        const pt = toInkCoords(e);
         createFreeTextBox(pt.x, pt.y, note, true);
       }
     });
@@ -2012,6 +2224,8 @@
 
   window.notesInkApi = {
     onNoteOpened,
+    onPaperThemeChanged,
+    shouldAutoCreateFreeBox,
     setMode,
     getMode: () => curMode,
     getInkBottomPx,

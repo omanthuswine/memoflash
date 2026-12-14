@@ -253,7 +253,14 @@
         <button class="btn btn-ghost btn-sm" id="studyEditCardBtn" title="Sửa thẻ đang học (phím E)">✏️ Sửa</button>
         <button class="btn btn-ghost btn-sm" id="studyStarCardBtn" title="Đánh dấu thẻ quan trọng (phím S)">☆</button>
         <button class="btn btn-ghost btn-sm" id="studyZenBtn" title="Chế độ tập trung ẩn thanh bên (phím Z)">🎯 Tập trung</button>
-        <span class="study-mode-badge" id="studyModeBadge"></span>
+        <span class="study-mode-badge hidden" id="studyModeBadge"></span>
+        <select class="study-mode-switch" id="studyModeSwitch" title="Đổi nhanh chế độ học (giữ nguyên tiến độ buổi học)">
+          <option value="flip">🃏 Lật thẻ</option>
+          <option value="type">⌨️ Nhập đáp án</option>
+          <option value="write">✍️ Viết tay</option>
+          <option value="quiz">🎯 Trắc nghiệm</option>
+          <option value="mixed">🔀 Hỗn hợp</option>
+        </select>
       </div>
       <p class="flip-hint hidden" id="studyRatedNote" style="margin:.25rem 0 .5rem;"></p>
 
@@ -395,10 +402,10 @@
             </div>
             <div class="card-example-display hidden" id="writeExampleDisplay"></div>
             <div class="write-rate-buttons">
-              <button class="rating-btn rating-again" data-rating="1">❌ Quên / Sai</button>
-              <button class="rating-btn rating-hard" data-rating="2">😓 Khó</button>
-              <button class="rating-btn rating-good" data-rating="3">🙂 Đúng</button>
-              <button class="rating-btn rating-easy" data-rating="4">😄 Dễ</button>
+              <button class="rating-btn rating-again" data-rating="1"><span>❌ Quên / Sai</span><span class="rating-next" id="writeRatingAgainNext"></span></button>
+              <button class="rating-btn rating-hard" data-rating="2"><span>😓 Khó</span><span class="rating-next" id="writeRatingHardNext"></span></button>
+              <button class="rating-btn rating-good" data-rating="3"><span>🙂 Đúng</span><span class="rating-next" id="writeRatingGoodNext"></span></button>
+              <button class="rating-btn rating-easy" data-rating="4"><span>😄 Dễ</span><span class="rating-next" id="writeRatingEasyNext"></span></button>
             </div>
             <p class="flip-hint">Phím <kbd>Enter</kbd> = theo gợi ý · <kbd>1</kbd> Quên · <kbd>2</kbd> Khó · <kbd>3</kbd> Đúng · <kbd>4</kbd> Dễ</p>
           </div>
@@ -516,7 +523,7 @@
           <span id="fullscreenBtnIcon">⛶</span> <span id="fullscreenBtnText">Toàn màn hình</span>
         </button>
         <div class="note-template-wrap">
-          <button type="button" class="btn btn-ghost" id="noteTemplateBtn" title="Tạo nhanh từ mẫu khoa học">📋 Mẫu ▾</button>
+          <button type="button" class="btn btn-ghost" id="noteTemplateBtn" title="Tạo ghi chú mới từ mẫu có sẵn">✨ Tạo từ mẫu ▾</button>
           <div class="note-template-menu hidden" id="noteTemplateMenu">
             <button type="button" data-tpl="ink">✍️ Sổ viết tay mới (Tablet/Bút)</button>
             <button type="button" data-tpl="cornell">📐 Cornell Notes (2 cột + Tóm tắt)</button>
@@ -586,7 +593,6 @@
                 <button class="btn btn-ghost btn-sm" id="pinNoteBtn" title="Ghim ghi chú lên đầu danh sách">📌 Ghim</button>
                 <button class="btn btn-ghost btn-sm" id="noteTtsBtn" title="Đọc to nội dung ghi chú (Text-to-Speech)">🔊 Đọc</button>
                 <button class="btn btn-ghost btn-sm" id="notePrintBtn" title="In hoặc xuất file PDF đẹp">🖨️ In / PDF</button>
-                <button class="btn btn-ghost btn-sm" id="resetNoteSrBtn" title="Đặt lại bộ đếm ngày học của bài này về Ngày 1 (bài mới)">↺ Đặt lại ôn</button>
                 <button class="btn btn-primary btn-sm" id="reviewThisNoteBtn" title="Ôn tập ghi chú này theo Spaced Repetition">📖 Ôn tập</button>
                 <button class="btn btn-danger btn-sm" id="deleteNoteBtn" title="Xóa ghi chú">🗑️ Xóa</button>
               </div>
@@ -711,7 +717,7 @@
 
               <!-- Mẫu ghi chú có sẵn -->
               <div class="toolbar-group toolbar-dropdown-wrap toolbar-menu-wrap">
-                <button class="toolbar-btn toolbar-menu-trigger" data-menu="templateMenu" title="Chèn mẫu có sẵn: bảng theo dõi theo ngày, kế hoạch tuần, đọc paper...">📋 Mẫu <span class="menu-caret">▾</span></button>
+                <button class="toolbar-btn toolbar-menu-trigger" data-menu="templateMenu" title="Chèn mẫu vào vị trí con trỏ trong ghi chú hiện tại">📋 Chèn mẫu <span class="menu-caret">▾</span></button>
                 <div class="toolbar-popover toolbar-menu hidden" id="templateMenu">
                   <button class="toolbar-menu-item" data-template="tracker">✅ Bảng theo dõi theo ngày <small>tích mỗi ngày, tự đếm số ngày đã xong</small></button>
                   <button class="toolbar-menu-item" data-template="week">🗓️ Kế hoạch tuần <small>mục tiêu tuần + việc từng ngày</small></button>
@@ -822,6 +828,19 @@
             </select>
             <div class="ink-swatches" id="inkColorSwatches"></div>
             <div class="ink-sizes" id="inkSizeBtns"></div>
+            <select class="toolbar-select" id="inkPaperThemeSelect" title="Đổi nền giấy nhanh ngay khi đang viết tay">
+              <option value="modern">📄 Trắng</option>
+              <option value="sepia">📜 Ngà</option>
+              <option value="mint">🌿 Xanh</option>
+              <option value="dark">🌙 Đen</option>
+            </select>
+            <select class="toolbar-select" id="inkPaperPatternSelect" title="Đổi dòng kẻ / ô vuông ngay khi đang viết tay">
+              <option value="none">Trơn</option>
+              <option value="lined">📝 Dòng kẻ</option>
+              <option value="grid">📐 Ô vuông</option>
+              <option value="dot">⠿ Chấm bi</option>
+              <option value="cornell">📓 Cornell</option>
+            </select>
             <div class="ink-tool-group ink-right-ops">
               <button type="button" class="ink-opt-btn" id="inkTypeHereBtn" title="Gõ chữ trực tiếp vào trang giấy này">⌨️ Gõ vào trang</button>
               <button type="button" class="ink-opt-btn" id="inkInsertImgBtn" title="Chèn ảnh lên trang để viết chú thích đè lên">🖼️ Chèn ảnh</button>

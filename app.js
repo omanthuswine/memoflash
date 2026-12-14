@@ -3543,6 +3543,8 @@ function startStudySession(deckIds, mode, queue) {
 
   const modeBadges = { flip: '🃏 Lật thẻ', type: '⌨️ Nhập đáp án', write: '✍️ Viết tay', quiz: '🎯 Trắc nghiệm', mixed: '🔀 Hỗn hợp' };
   document.getElementById('studyModeBadge').textContent = modeBadges[mode] || '';
+  const modeSwitch = document.getElementById('studyModeSwitch');
+  if (modeSwitch) modeSwitch.value = mode;
 
   document.getElementById('studySetup').classList.add('hidden');
   document.getElementById('studyModeSelect').classList.add('hidden');
@@ -3629,7 +3631,12 @@ function showStudyCard(index) {
   if (isAudioEnabled) {
     audioBar.classList.remove('hidden');
     if (sourceInfo) {
-      sourceInfo.textContent = card.audio ? '🔊 Âm thanh riêng' : '🔊 Nhấn để nghe (Phím P)';
+      const isActiveRecallBack = studyDirection === 'back-to-front' && (studyState.currentCardMode === 'type' || studyState.currentCardMode === 'write');
+      if (isActiveRecallBack) {
+        sourceInfo.textContent = card.audio ? '💡 Gợi ý nghe âm thanh riêng (Phím P)' : '💡 Gợi ý nghe phát âm (Phím P)';
+      } else {
+        sourceInfo.textContent = card.audio ? '🔊 Âm thanh riêng' : '🔊 Nhấn để nghe (Phím P)';
+      }
     }
   } else {
     audioBar.classList.add('hidden');
@@ -3640,6 +3647,7 @@ function showStudyCard(index) {
   if (focused && focused !== document.body && document.getElementById('studySession').contains(focused)) focused.blur();
 
   // Hide all mode areas first
+  window.MemoWriteStudy?.cancelPending?.();
   document.getElementById('flipModeArea').classList.add('hidden');
   document.getElementById('typeModeArea').classList.add('hidden');
   document.getElementById('writeModeArea')?.classList.add('hidden');
@@ -3848,6 +3856,17 @@ function showQuizCard(card) {
     wrong3.push({ text, correct: false });
     if (wrong3.length === 3) break;
   }
+  // Deck ít hơn 4 thẻ → mượn thêm phương án nhiễu từ các deck khác để đủ 4 lựa chọn
+  if (wrong3.length < 3) {
+    for (const c of shuffleArray(db.cards.filter(c => !studyState.deckIds.includes(c.deckId) && c.id !== card.id))) {
+      const text = isBackToFront ? c.front : c.back;
+      const key = normalizeAnswer(text);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      wrong3.push({ text, correct: false });
+      if (wrong3.length === 3) break;
+    }
+  }
   const options = shuffleArray([{ text: correctText, correct: true }, ...wrong3]);
 
   document.getElementById('quizResult').classList.add('hidden');
@@ -3972,6 +3991,7 @@ function endStudySession() {
   setStudyZen(false);
   document.getElementById('flipModeArea').classList.add('hidden');
   document.getElementById('typeModeArea').classList.add('hidden');
+  document.getElementById('writeModeArea')?.classList.add('hidden');
   document.getElementById('quizModeArea').classList.add('hidden');
   document.getElementById('ratingPanel').classList.add('hidden');
   document.getElementById('sessionComplete').classList.remove('hidden');
@@ -3986,6 +4006,18 @@ function endStudySession() {
 }
 
 document.getElementById('exitStudyBtn').addEventListener('click', () => { setStudyZen(false); renderStudySetup(); });
+document.getElementById('studyModeSwitch')?.addEventListener('change', e => {
+  const next = e.target.value;
+  if (!next || !studyState.queue || studyState.queue.length === 0) return;
+  if (!document.getElementById('sessionComplete')?.classList.contains('hidden')) return;
+  studyState.mode = next;
+  studyMode = next;
+  if (db?.settings) db.settings.lastStudyMode = next;
+  const modeBadges = { flip: '🃏 Lật thẻ', type: '⌨️ Nhập đáp án', write: '✍️ Viết tay', quiz: '🎯 Trắc nghiệm', mixed: '🔀 Hỗn hợp' };
+  const badge = document.getElementById('studyModeBadge');
+  if (badge) badge.textContent = modeBadges[next] || '';
+  showStudyCard(studyState.currentIndex);
+});
 // Nút ghi "Về thư viện" nhưng trước đây lại quay về màn chọn deck
 document.getElementById('backToDecksBtn').addEventListener('click', () => navigateTo('decks'));
 document.getElementById('studyAgainBtn').addEventListener('click', () => {
@@ -4747,10 +4779,21 @@ function applyNoteStyling(note) {
   // Apply saved page zoom level
   const savedZoom = (db && db.settings && db.settings.noteZoom) ? db.settings.noteZoom : 100;
   setNotePageZoom(savedZoom, false);
+  window.notesInkApi?.onPaperThemeChanged?.(paper);
 
   const modeSel = document.getElementById('notePageModeSelect');
   if (modeSel) modeSel.value = isNotePaged() ? 'paged' : 'scroll';
   schedulePaginate(0); // đổi giấy / phông / khổ trang → chia lại trang
+}
+
+function getSortedInkText(note) {
+  if (!note || !Array.isArray(note.ink?.texts)) return '';
+  return note.ink.texts
+    .filter(t => t && typeof t.text === 'string' && t.text.trim())
+    .slice()
+    .sort((a, b) => (a.y || 0) - (b.y || 0) || (a.x || 0) - (b.x || 0))
+    .map(t => t.text.trim())
+    .join('\n');
 }
 
 // Đếm chữ bằng cách duyệt các đoạn chữ, KHÔNG dùng innerText: innerText bắt trình duyệt tính lại bố cục cả trang giấy
@@ -4773,7 +4816,13 @@ function countNoteText(el) {
 function updateNoteStats() {
   const el = document.getElementById('noteContent');
   if (!el) return;
-  const { chars, words } = countNoteText(el);
+  const baseStats = countNoteText(el);
+  const note = activeNoteId ? db.notes.find(n => n.id === activeNoteId) : null;
+  const inkText = getSortedInkText(note).replace(/\s+/g, ' ').trim();
+  const inkChars = inkText ? inkText.length : 0;
+  const inkWords = inkText ? (inkText.match(/\S+/g) || []).length : 0;
+  const chars = baseStats.chars + inkChars;
+  const words = baseStats.words + inkWords;
 
   // Tính số trang dựa vào chiều cao thực tế
   const sheet = document.getElementById('notePaperSheet');
@@ -5043,6 +5092,7 @@ document.getElementById('noteReviewToggle')?.addEventListener('change', e => {
 });
 
 function saveActiveNote() {
+  window.notesInkApi?.flushInkSave?.();
   if (!activeNoteId) return;
   const note = db.notes.find(n => n.id === activeNoteId);
   if (!note) return;
@@ -6120,7 +6170,10 @@ function toggleNoteTts(btn, plainText = null) {
       text = sel.toString();
     } else {
       const contentEl = document.getElementById('noteContent');
-      text = contentEl ? contentEl.innerText : '';
+      const mainTxt = (contentEl ? contentEl.innerText : '').trim();
+      const note = activeNoteId ? db.notes.find(n => n.id === activeNoteId) : null;
+      const inkTxt = getSortedInkText(note);
+      text = [mainTxt, inkTxt].filter(Boolean).join('\n');
     }
   }
   text = (text || '').trim();
@@ -6169,7 +6222,10 @@ document.getElementById('notePrintBtn')?.addEventListener('click', () => {
 document.getElementById('noteCopyContentBtn')?.addEventListener('click', () => {
   const contentEl = document.getElementById('noteContent');
   if (!contentEl) return;
-  const text = contentEl.innerText || '';
+  const mainTxt = (contentEl.innerText || '').trim();
+  const note = activeNoteId ? db.notes.find(n => n.id === activeNoteId) : null;
+  const inkTxt = getSortedInkText(note);
+  const text = [mainTxt, inkTxt].filter(Boolean).join('\n');
   navigator.clipboard.writeText(text).then(() => {
     showToast('Đã sao chép nội dung ghi chú!', 'success');
   }).catch(() => {
@@ -6682,6 +6738,9 @@ document.getElementById('noteContent')?.addEventListener('input', triggerNoteAut
 document.getElementById('noteTitleInput')?.addEventListener('input', triggerNoteAutoSave);
 document.getElementById('noteFolderSelect')?.addEventListener('change', () => {
   saveActiveNote();
+  const moved = db.notes.find(n => n.id === activeNoteId);
+  if (moved) window.notesOrgApi?.onNoteOpened?.(moved);
+  window.notesOrgApi?.renderSidebar?.();
   renderNotesList();
 });
 
@@ -6696,6 +6755,7 @@ document.addEventListener('keydown', e => {
   // Trang Chi tiêu đang gõ dở một khoản → Ctrl+S = bấm "Ghi lại"
   if (currentView === 'money' && document.getElementById('mnAmount')?.value.trim()) { document.getElementById('mnForm').requestSubmit(); return; }
   if (currentView === 'notes' && activeNoteId) {
+    window.notesInkApi?.flushInkSave?.();
     clearTimeout(noteAutoSaveTimer);
     saveActiveNote();
     const statusEl = document.getElementById('noteSaveStatus');

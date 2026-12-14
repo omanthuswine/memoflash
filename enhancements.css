@@ -356,7 +356,18 @@ body.study-zen .flashcard-scene { max-width: 700px; }
 .write-rate-buttons {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: .55rem;
 }
-.write-rate-buttons .rating-btn { justify-content: center; }
+.write-rate-buttons .rating-btn {
+  justify-content: center; flex-direction: column; gap: .15rem;
+}
+.study-mode-switch {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+  font: inherit; font-size: .78rem; font-weight: 600; color: var(--text);
+  padding: .28rem .72rem; cursor: pointer; outline: none; flex-shrink: 0;
+  transition: var(--transition);
+}
+.study-mode-switch:hover, .study-mode-switch:focus {
+  border-color: var(--primary);
+}
 
 @media (pointer: coarse) {
   .write-canvas-shell { height: 265px; }

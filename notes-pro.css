@@ -332,9 +332,11 @@
 .ink-size-btn i { display: block; border-radius: 50%; background: var(--text); }
 .ink-size-btn.active { border-color: var(--primary); background: rgba(124,111,247,.16); }
 
-@media (pointer: coarse) {
+@media (hover: none), (pointer: coarse) {
   .ink-tool-btn, .ink-opt-btn { padding: .44rem .66rem; font-size: .8rem; min-height: 36px; }
   .ink-swatch { width: 25px; height: 25px; }
   .ink-size-btn { width: 32px; height: 32px; }
-  .nf-ops { display: inline-flex; }
+  .exp-folder-row .nf-ops { display: inline-flex; opacity: .82; }
+  .exp-folder-row.active .nf-ops { opacity: 1; }
+  .nf-ops button { min-width: 28px; height: 28px; font-size: .78rem; }
 }
