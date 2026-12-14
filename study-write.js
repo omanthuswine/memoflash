@@ -20,7 +20,8 @@
     selectedCandidate: null,
     userEditedInput: false,
     hwrLang: 'en',
-    palmRejection: false,
+    palmMode: 'off', // 'pen' | 'smart' | 'off'
+    lastPenAt: 0,
     hintLevel: 0,
     currentCard: null,
     recognizeTimer: null,
@@ -35,10 +36,14 @@
 
   try {
     const savedPalm = localStorage.getItem(PALM_STORAGE_KEY);
-    if (savedPalm !== null) {
-      state.palmRejection = savedPalm === '1';
+    if (savedPalm === 'pen' || savedPalm === 'smart' || savedPalm === 'off') {
+      state.palmMode = savedPalm;
+    } else if (savedPalm === '1') {
+      state.palmMode = 'pen';
+    } else if (savedPalm === '0') {
+      state.palmMode = 'off';
     } else if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-      state.palmRejection = !!window.matchMedia('(pointer: coarse)').matches;
+      state.palmMode = window.matchMedia('(pointer: coarse)').matches ? 'pen' : 'off';
     }
   } catch (_) {}
 
@@ -617,12 +622,30 @@
     };
   }
 
+  function shouldRejectWriteTouch(e) {
+    if (!e || e.pointerType !== 'touch') return false;
+    const now = Date.now();
+    const penLock = state.lastPenAt > 0 && (now - state.lastPenAt) < 1200;
+    if (state.palmMode === 'pen') return true;
+    if (penLock || state.activeStroke) return true;
+    if (state.palmMode === 'smart') {
+      const w = Number(e.width) || 0;
+      const h = Number(e.height) || 0;
+      if (Math.max(w, h) >= 32 || (w * h >= 900)) return true;
+    }
+    return false;
+  }
+
   function handlePointerDown(e) {
     if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
     if (typeof studyState !== 'undefined' && studyState.isAnswerShown) return;
 
-    if (e.pointerType === 'pen') state.detectedStylus = true;
-    if (state.palmRejection && e.pointerType === 'touch') return;
+    if (e.pointerType === 'pen') {
+      state.detectedStylus = true;
+      state.lastPenAt = Date.now();
+    }
+    if (shouldRejectWriteTouch(e)) return;
+    if (state.activeStroke && e.pointerId !== state.activePointerId) return;
 
     e.preventDefault();
     if (state.recognizeTimer) {
@@ -651,8 +674,9 @@
   }
 
   function handlePointerMove(e) {
+    if (e.pointerType === 'pen') state.lastPenAt = Date.now();
     if (!state.activeStroke || e.pointerId !== state.activePointerId) return;
-    if (state.palmRejection && e.pointerType === 'touch') return;
+    if (state.palmMode === 'pen' && e.pointerType === 'touch') return;
     e.preventDefault();
 
     const evs = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
@@ -669,6 +693,7 @@
   }
 
   function finishActiveStroke(e) {
+    if (e && e.pointerType === 'pen') state.lastPenAt = Date.now();
     if (!state.activeStroke) return;
     if (e && e.pointerId !== undefined && e.pointerId !== state.activePointerId) return;
     if (state.activeStroke.pts.length > 0) {
@@ -726,8 +751,15 @@
   function updatePalmButton() {
     const btn = $('writePalmBtn');
     if (!btn) return;
-    btn.setAttribute('aria-pressed', state.palmRejection ? 'true' : 'false');
-    btn.classList.toggle('is-active', state.palmRejection);
+    const isOn = state.palmMode !== 'off';
+    btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+    btn.classList.toggle('is-active', isOn);
+    btn.textContent = state.palmMode === 'pen' ? '✋ Chỉ bút' : state.palmMode === 'smart' ? '🖐️ Lọc tì tay' : '☝️ Tự do';
+    btn.title = state.palmMode === 'pen'
+      ? 'Chỉ nhận bút stylus (bấm để đổi chế độ)'
+      : state.palmMode === 'smart'
+        ? 'Lọc tì tay theo kích thước tiếp xúc (bấm để đổi chế độ)'
+        : 'Tự do: nhận cả ngón tay, bút & chuột (bấm để đổi chế độ)';
   }
 
   function clearPad() {
@@ -771,11 +803,17 @@
   }
 
   function togglePalmRejection() {
-    state.palmRejection = !state.palmRejection;
-    try { localStorage.setItem(PALM_STORAGE_KEY, state.palmRejection ? '1' : '0'); } catch (_) {}
+    const order = ['off', 'pen', 'smart'];
+    state.palmMode = order[(order.indexOf(state.palmMode) + 1) % order.length];
+    try { localStorage.setItem(PALM_STORAGE_KEY, state.palmMode); } catch (_) {}
     updatePalmButton();
     if (typeof showToast === 'function') {
-      showToast(state.palmRejection ? '✋ Đã bật chống tì tay (chỉ nhận bút stylus)' : 'Đã tắt chống tì tay (nhận cả ngón tay & chuột)', 'info');
+      const msg = state.palmMode === 'pen'
+        ? '✋ Chế độ Chỉ bút: chỉ nhận bút cảm ứng, chặn hoàn toàn lòng bàn tay'
+        : state.palmMode === 'smart'
+          ? '🖐️ Chế độ Lọc tì tay: đầu bút nhỏ viết được, lòng bàn tay to bị chặn'
+          : '☝️ Chế độ Tự do: ngón tay, bút và chuột đều viết được';
+      showToast(msg, 'info');
     }
   }
 

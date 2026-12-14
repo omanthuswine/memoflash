@@ -2,10 +2,9 @@
    VIẾT TAY & GÕ CHỮ THỐNG NHẤT TRÊN CÙNG 1 TRANG GIẤY (notes-ink.js)
    • Viết trực tiếp đè lên văn bản, ảnh, công thức, bảng trên #notePaperSheet
    • Đang ở chế độ Viết tay vẫn gõ chữ (⌨️ Gõ vào trang) & dán Ctrl+V ảnh/chữ bình thường
-   • Tự chạm bút cảm ứng (Stylus) là viết ngay; ngón tay cuộn trang (Palm Rejection)
+   • Tự chạm bút cảm ứng (Stylus) là viết ngay; phân biệt bút & tì tay 3 chế độ (Chỉ bút / Lọc tì tay / Tự do)
    • Nhận diện tự nắn hình thông minh: Đường thẳng/vuông góc, Mũi tên, Đường tròn/Elip,
      Tam giác đúng 3 đỉnh vẽ, Vuông/Chữ nhật/Thoi, Ngũ giác/Lục giác, Góc vuông/L
-   • GoodNotes Study Tape (🩹 Băng che ôn bài – chạm để lật mở/che lại)
    • 3 ô Bút yêu thích chuyển nhanh, Tẩy 3 chế độ, Khoanh vùng Lasso, Laser, Xuất PNG
    ================================================================ */
 (() => {
@@ -29,12 +28,20 @@
   let inkVisible = true;
   let freeType = (() => { try { return localStorage.getItem(FREE_TYPE_KEY) !== '0'; } catch { return true; } })();
   let typingPassthrough = false; // đang bấm "⌨️ Gõ vào trang" khi mở thanh viết tay
-  let curTool = 'fountain'; // fountain | ballpoint | pencil | highlighter | eraser | shape | lasso | text | tape | laser
+  let curTool = 'fountain'; // fountain | ballpoint | pencil | highlighter | eraser | shape | lasso | text | laser
   let curColor = '#111827';
   let curSize = 4;
   let eraserMode = 'stroke'; // stroke | partial | highlighter
   let shapeType = 'arrow'; // line | arrow | rect | ellipse | triangle | axis
-  let palmReject = (() => { try { return localStorage.getItem(PALM_KEY) !== '0'; } catch { return true; } })();
+  let palmMode = (() => {
+    try {
+      const v = localStorage.getItem(PALM_KEY);
+      if (v === 'smart' || v === 'off' || v === 'pen') return v;
+      if (v === '0') return 'off';
+      return 'pen';
+    } catch { return 'pen'; }
+  })();
+  let lastPenAt = 0;
   let autoSnap = (() => { try { return localStorage.getItem(SNAP_KEY) !== '0'; } catch { return true; } })();
   let favPens = (() => {
     try {
@@ -48,7 +55,7 @@
   let saveTimer = 0;
   const historyMap = new Map(); // noteId -> { undo: string[], redo: string[] }
 
-  let drawing = null; // { kind: 'stroke'|'shape'|'erase'|'lasso'|'tape'|'laser', ... }
+  let drawing = null; // { kind: 'stroke'|'shape'|'erase'|'lasso'|'laser', pointerId, ... }
   let activePointers = new Map();
   let pinchState = null;
   let panState = null;
@@ -124,7 +131,7 @@
     if (!ink) return 0;
     let maxY = ink.minHeight || 0;
     for (const s of ink.strokes) {
-      if (s.kind === 'shape' || s.kind === 'tape') {
+      if (s.kind === 'shape') {
         maxY = Math.max(maxY, s.y1 || 0, s.y2 || 0);
         if (Array.isArray(s.pts)) s.pts.forEach(p => { if (p[1] > maxY) maxY = p[1]; });
       } else if (Array.isArray(s.pts)) {
@@ -433,9 +440,6 @@
 
   // ── Tẩy thông minh (Cả nét / Từng phần / Chỉ dạ quang) ──────────
   function shapeHitsCircle(s, cx, cy, r) {
-    if (s.kind === 'tape') {
-      return ptLineDist([cx, cy], [s.x1, s.y1], [s.x2, s.y2]) <= r + (s.thickness || 26) / 2;
-    }
     if (s.shape === 'polygon' || s.shape === 'polyline') {
       const pts = s.pts || [];
       const n = s.shape === 'polygon' ? pts.length : Math.max(0, pts.length - 1);
@@ -458,7 +462,7 @@
   }
 
   function strokeHitsCircle(s, cx, cy, r) {
-    if (s.kind === 'shape' || s.kind === 'tape') return shapeHitsCircle(s, cx, cy, r);
+    if (s.kind === 'shape') return shapeHitsCircle(s, cx, cy, r);
     const pts = s.pts || [];
     const hitR = r + (s.size || 4) / 2;
     for (let i = 0; i < pts.length; i++) {
@@ -534,7 +538,7 @@
     (ink.strokes || []).forEach(s => {
       if (!sel.strokeIds.has(s.id)) return;
       if (s.shape === 'polygon' || s.shape === 'polyline') (s.pts || []).forEach(p => expand(p[0], p[1]));
-      else if (s.kind === 'shape' || s.kind === 'tape') { expand(s.x1, s.y1); expand(s.x2, s.y2); }
+      else if (s.kind === 'shape') { expand(s.x1, s.y1); expand(s.x2, s.y2); }
       else (s.pts || []).forEach(p => expand(p[0], p[1]));
     });
     (ink.texts || []).forEach(t => {
@@ -551,7 +555,7 @@
     (ink.strokes || []).forEach(s => {
       if (s.shape === 'polygon' || s.shape === 'polyline') {
         if ((s.pts || []).some(p => pointInPoly(p[0], p[1], poly))) strokeIds.add(s.id);
-      } else if (s.kind === 'shape' || s.kind === 'tape') {
+      } else if (s.kind === 'shape') {
         const cx = (s.x1 + s.x2) / 2, cy = (s.y1 + s.y2) / 2;
         if (pointInPoly(s.x1, s.y1, poly) || pointInPoly(s.x2, s.y2, poly) || pointInPoly(cx, cy, poly)) strokeIds.add(s.id);
       } else if ((s.pts || []).some(p => pointInPoly(p[0], p[1], poly))) {
@@ -573,7 +577,7 @@
       (ink.strokes || []).forEach(s => {
         if (!sel.strokeIds.has(s.id)) return;
         if (s.shape === 'polygon' || s.shape === 'polyline') (s.pts || []).forEach(p => { p[0] = round1(p[0] + dx); p[1] = round1(p[1] + dy); });
-        else if (s.kind === 'shape' || s.kind === 'tape') { s.x1 = round1(s.x1 + dx); s.y1 = round1(s.y1 + dy); s.x2 = round1(s.x2 + dx); s.y2 = round1(s.y2 + dy); }
+        else if (s.kind === 'shape') { s.x1 = round1(s.x1 + dx); s.y1 = round1(s.y1 + dy); s.x2 = round1(s.x2 + dx); s.y2 = round1(s.y2 + dy); }
         else (s.pts || []).forEach(p => { p[0] = round1(p[0] + dx); p[1] = round1(p[1] + dy); });
       });
       (ink.texts || []).forEach(t => {
@@ -592,7 +596,7 @@
         if (!sel.strokeIds.has(s.id)) return;
         if (s.shape === 'polygon' || s.shape === 'polyline') {
           (s.pts || []).forEach(p => { p[0] = round1(cx + (p[0] - cx) * factor); p[1] = round1(cy + (p[1] - cy) * factor); });
-        } else if (s.kind === 'shape' || s.kind === 'tape') {
+        } else if (s.kind === 'shape') {
           s.x1 = round1(cx + (s.x1 - cx) * factor); s.y1 = round1(cy + (s.y1 - cy) * factor);
           s.x2 = round1(cx + (s.x2 - cx) * factor); s.y2 = round1(cy + (s.y2 - cy) * factor);
         } else {
@@ -620,7 +624,7 @@
         if (!sel.strokeIds.has(s.id)) return;
         const copy = { ...clone(s), id: uidShort('s') };
         if (copy.shape === 'polygon' || copy.shape === 'polyline') (copy.pts || []).forEach(p => { p[0] += 24; p[1] += 24; });
-        else if (copy.kind === 'shape' || copy.kind === 'tape') { copy.x1 += 24; copy.y1 += 24; copy.x2 += 24; copy.y2 += 24; }
+        else if (copy.kind === 'shape') { copy.x1 += 24; copy.y1 += 24; copy.x2 += 24; copy.y2 += 24; }
         else (copy.pts || []).forEach(p => { p[0] += 24; p[1] += 24; });
         ink.strokes.push(copy);
         nextS.add(copy.id);
@@ -652,40 +656,9 @@
     updateLassoBar();
   }
 
-  // ── Render nét viết, hình khối, băng che & hộp chữ lên trang thống nhất ──
-  function drawTape(ctx, s) {
-    const dx = s.x2 - s.x1, dy = s.y2 - s.y1;
-    const len = Math.hypot(dx, dy);
-    if (len < 6) return;
-    const ang = Math.atan2(dy, dx);
-    const thick = s.thickness || 26;
-    ctx.save();
-    ctx.translate(s.x1, s.y1);
-    ctx.rotate(ang);
-    if (s.revealed) {
-      ctx.globalAlpha = 0.24;
-      ctx.strokeStyle = s.color || '#f59e0b';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([5, 4]);
-      ctx.strokeRect(0, -thick / 2, len, thick);
-    } else {
-      ctx.fillStyle = s.color || '#f59e0b';
-      ctx.globalAlpha = 0.92;
-      ctx.fillRect(0, -thick / 2, len, thick);
-      ctx.strokeStyle = 'rgba(255,255,255,0.42)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let x = 8; x < len - 4; x += 14) {
-        ctx.moveTo(x, -thick / 2 + 2);
-        ctx.lineTo(x - 6, thick / 2 - 2);
-      }
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
+  // ── Render nét viết, hình khối & hộp chữ lên trang thống nhất ──
   function drawStrokePath(ctx, s, darkPaper) {
-    if (s.kind === 'tape') { drawTape(ctx, s); return; }
+    if (s.kind === 'tape') return;
     if (s.kind === 'shape') { drawShape(ctx, s); return; }
     const pts = s.pts || [];
     if (!pts.length) return;
@@ -858,10 +831,9 @@
     ctx.scale(dpr * scale, dpr * scale);
     const darkPaper = note.paperTheme === 'dark';
 
-    // Dạ quang nằm dưới nét mực; Băng che ôn bài nằm trên cùng
+    // Dạ quang nằm dưới nét mực
     (ink.strokes || []).forEach(s => { if (s.tool === 'highlighter') drawStrokePath(ctx, s, darkPaper); });
     (ink.strokes || []).forEach(s => { if (s.tool !== 'highlighter' && s.kind !== 'tape') drawStrokePath(ctx, s, darkPaper); });
-    (ink.strokes || []).forEach(s => { if (s.kind === 'tape') drawStrokePath(ctx, s, darkPaper); });
 
     // Bôi xóa toàn bộ chữ canvas ở layer vẽ tay — nay hiển thị qua #inkTextOverlay để gõ & chọn mượt như Word/OneNote
     ctx.restore();
@@ -891,7 +863,6 @@
     if (drawing) {
       if (drawing.kind === 'stroke') drawStrokePath(ctx, drawing.stroke, darkPaper);
       else if (drawing.kind === 'shape') drawShape(ctx, drawing.shape);
-      else if (drawing.kind === 'tape') drawTape(ctx, drawing.tape);
       else if (drawing.kind === 'lasso' && drawing.poly.length > 1) {
         ctx.save();
         ctx.strokeStyle = '#7c6ff7';
@@ -1206,30 +1177,23 @@
     createFreeTextBox(x, y, activeNote(), true);
   }
 
-  function hitTestTape(ink, x, y) {
-    if (!ink?.strokes) return null;
-    for (let i = ink.strokes.length - 1; i >= 0; i--) {
-      const s = ink.strokes[i];
-      if (s.kind !== 'tape') continue;
-      if (ptLineDist([x, y], [s.x1, s.y1], [s.x2, s.y2]) <= (s.thickness || 26) / 2 + 6) return s;
+  // ── Phân biệt Bút cảm ứng vs Tì tay thực sự (3 chế độ: pen / smart / off) ──
+  function shouldRejectTouch(e, mode = palmMode, lastPenTimestamp = lastPenAt, nowTs = Date.now(), activeDraw = drawing) {
+    if (!e || e.pointerType !== 'touch') return false;
+    const penLock = lastPenTimestamp > 0 && (nowTs - lastPenTimestamp) < 1200;
+    const strokeLock = Boolean(activeDraw);
+    if (mode === 'pen') return true;
+    if (penLock || strokeLock) return true;
+    if (mode === 'smart') {
+      const w = Number(e.width) || 0;
+      const h = Number(e.height) || 0;
+      if (Math.max(w, h) >= 32 || (w * h >= 900)) return true;
     }
-    return null;
+    return false;
   }
 
-  function toggleAllTapes() {
-    const note = activeNote();
-    const ink = curInk();
-    if (!note || !ink) return;
-    const tapes = (ink.strokes || []).filter(s => s.kind === 'tape');
-    if (!tapes.length) {
-      if (typeof showToast === 'function') showToast('Chưa có Băng che ôn bài nào trong ghi chú này', 'info');
-      return;
-    }
-    const anyHidden = tapes.some(t => !t.revealed);
-    tapes.forEach(t => { t.revealed = anyHidden; });
-    redrawMain();
-    scheduleSave();
-    if (typeof showToast === 'function') showToast(anyHidden ? '👀 Đã lật mở tất cả băng che' : '🩹 Đã che lại tất cả băng che', 'info');
+  function touchPointers() {
+    return [...activePointers.values()].filter(p => p.type === 'touch');
   }
 
   // ── Tọa độ trên tờ giấy thống nhất & Mở rộng khoảng viết ───────
@@ -1286,48 +1250,51 @@
     const vp = $('notePaperWrapper');
     if (!note || !ink || !vp) return;
 
-    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType, t: Date.now() });
+    const now = Date.now();
+    if (e.pointerType === 'pen') {
+      lastPenAt = now;
+      panState = null;
+      pinchState = null;
+    }
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType, t: now });
 
-    // 2 ngón tay → Pinch zoom trang giấy + cuộn 2 ngón + chạm 2 ngón Hoàn tác
-    if (e.pointerType === 'touch' && activePointers.size === 2) {
+    // Nếu bút đang hoạt động/lơ lửng (1.2s) hoặc đang kéo nét → bỏ qua mọi touch (kể cả lòng bàn tay chạm màn)
+    const penBusy = e.pointerType === 'touch' && ((lastPenAt > 0 && now - lastPenAt < 1200) || (drawing && drawing.pointerId !== e.pointerId));
+    if (penBusy) return;
+
+    // 2 ngón tay (CHỈ tính pointerType === 'touch', không bao giờ tính bút + bàn tay) → Pinch zoom & 2-ngón Hoàn tác
+    const tPtrs = touchPointers();
+    if (e.pointerType === 'touch' && tPtrs.length === 2) {
       clearTimeout(holdSnapTimer);
-      if (drawing) { drawing = null; redrawLive(); }
-      const pts = [...activePointers.values()];
+      if (drawing && drawing.pointerId !== e.pointerId) { drawing = null; redrawLive(); }
+      panState = null;
       pinchState = {
-        startDist: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1,
+        startDist: Math.hypot(tPtrs[1].x - tPtrs[0].x, tPtrs[1].y - tPtrs[0].y) || 1,
         startZoom: Number($('noteZoomInput')?.value) || 100,
-        startTime: Date.now(),
+        startTime: now,
         moved: 0,
-        lastMidX: (pts[0].x + pts[1].x) / 2,
-        lastMidY: (pts[0].y + pts[1].y) / 2,
+        lastMidX: (tPtrs[0].x + tPtrs[1].x) / 2,
+        lastMidY: (tPtrs[0].y + tPtrs[1].y) / 2,
       };
       return;
     }
 
-    // Palm Rejection: ngón tay để cuộn/kéo, bút cảm ứng vẽ
-    if (e.pointerType === 'touch' && palmReject) {
-      panState = { id: e.pointerId, lastX: e.clientX, lastY: e.clientY, sl: vp.scrollLeft, st: vp.scrollTop };
+    // Palm Rejection: bỏ qua chạm tay/lòng bàn tay (ở chế độ Chỉ bút hoặc chạm diện rộng ở Lọc tì tay) → chuyển thành cuộn trang
+    if (shouldRejectTouch(e, palmMode, lastPenAt, now, drawing)) {
+      if (e.pointerType === 'touch' && (!drawing || drawing.kind === 'laser')) {
+        panState = { id: e.pointerId, lastX: e.clientX, lastY: e.clientY, sl: vp.scrollLeft, st: vp.scrollTop };
+      }
       return;
     }
+    if (drawing && drawing.pointerId !== e.pointerId) return;
 
     e.preventDefault();
     try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
     const pt = toInkCoords(e);
 
-    // Chạm trúng Băng che (khi không dùng Tẩy/Lasso) → chuẩn bị hoặc lật mở
-    if (curTool !== 'eraser' && curTool !== 'lasso' && curTool !== 'tape') {
-      const hitTape = hitTestTape(ink, pt.x, pt.y);
-      if (hitTape && curTool === 'text') {
-        hitTape.revealed = !hitTape.revealed;
-        redrawMain();
-        scheduleSave();
-        return;
-      }
-    }
-
     if (selection.box && pt.x >= selection.box.minX && pt.x <= selection.box.maxX && pt.y >= selection.box.minY && pt.y <= selection.box.maxY) {
       pushUndoSnapshot(note);
-      lassoDrag = { startX: pt.x, startY: pt.y, lastX: pt.x, lastY: pt.y };
+      lassoDrag = { pointerId: e.pointerId, startX: pt.x, startY: pt.y, lastX: pt.x, lastY: pt.y };
       return;
     }
     if (selection.box) clearSelection();
@@ -1339,39 +1306,29 @@
     }
 
     if (curTool === 'laser') {
-      drawing = { kind: 'laser' };
+      drawing = { kind: 'laser', pointerId: e.pointerId };
       laserTrail.push({ x: pt.x, y: pt.y, t: Date.now() });
       if (!laserRaf) pumpLaser();
       return;
     }
 
     if (curTool === 'lasso') {
-      drawing = { kind: 'lasso', poly: [[pt.x, pt.y]] };
+      drawing = { kind: 'lasso', pointerId: e.pointerId, poly: [[pt.x, pt.y]] };
       redrawLive();
       return;
     }
 
     if (curTool === 'eraser') {
       pushUndoSnapshot(note);
-      drawing = { kind: 'erase', modified: eraseAt(ink, pt.x, pt.y, Math.max(12, curSize * 2.5)) };
+      drawing = { kind: 'erase', pointerId: e.pointerId, modified: eraseAt(ink, pt.x, pt.y, Math.max(12, curSize * 2.5)) };
       if (drawing.modified) redrawMain();
-      return;
-    }
-
-    if (curTool === 'tape') {
-      drawing = {
-        kind: 'tape',
-        startX: pt.x,
-        startY: pt.y,
-        tape: { id: uidShort('tp'), kind: 'tape', x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y, thickness: Math.max(22, curSize * 4), color: '#f59e0b', revealed: false },
-      };
-      redrawLive();
       return;
     }
 
     if (curTool === 'shape') {
       drawing = {
         kind: 'shape',
+        pointerId: e.pointerId,
         shape: { id: uidShort('s'), kind: 'shape', shape: shapeType, color: curColor, size: curSize, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y },
       };
       redrawLive();
@@ -1383,6 +1340,7 @@
     const p0 = effectivePressure(e, null);
     drawing = {
       kind: 'stroke',
+      pointerId: e.pointerId,
       lastMoveX: pt.x,
       lastMoveY: pt.y,
       stroke: {
@@ -1399,15 +1357,16 @@
   }
 
   function onPointerMove(e) {
+    if (e.pointerType === 'pen') lastPenAt = Date.now();
     if (activePointers.has(e.pointerId)) {
       activePointers.set(e.pointerId, { ...activePointers.get(e.pointerId), x: e.clientX, y: e.clientY });
     }
 
-    if (pinchState && activePointers.size >= 2) {
+    const tPtrs = touchPointers();
+    if (pinchState && tPtrs.length >= 2) {
       const vp = $('notePaperWrapper');
-      const pts = [...activePointers.values()];
-      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
-      const midX = (pts[0].x + pts[1].x) / 2, midY = (pts[0].y + pts[1].y) / 2;
+      const dist = Math.hypot(tPtrs[1].x - tPtrs[0].x, tPtrs[1].y - tPtrs[0].y) || 1;
+      const midX = (tPtrs[0].x + tPtrs[1].x) / 2, midY = (tPtrs[0].y + tPtrs[1].y) / 2;
       pinchState.moved += Math.abs(dist - pinchState.startDist) + Math.hypot(midX - pinchState.lastMidX, midY - pinchState.lastMidY);
       bridge()?.setNotePageZoom?.(clamp(Math.round(pinchState.startZoom * (dist / pinchState.startDist)), 40, 220), false);
       if (vp) {
@@ -1420,6 +1379,7 @@
     }
 
     if (panState && panState.id === e.pointerId) {
+      if (lastPenAt > 0 && Date.now() - lastPenAt < 1200) { panState = null; return; }
       const vp = $('notePaperWrapper');
       if (vp) {
         vp.scrollLeft = panState.sl - (e.clientX - panState.lastX);
@@ -1433,6 +1393,7 @@
     const pt = toInkCoords(e);
 
     if (lassoDrag) {
+      if (lassoDrag.pointerId !== e.pointerId) return;
       const dx = pt.x - lassoDrag.lastX, dy = pt.y - lassoDrag.lastY;
       if (Math.hypot(dx, dy) >= 1) {
         applyLassoAction(ink, selection, 'move', { dx, dy });
@@ -1445,7 +1406,7 @@
       return;
     }
 
-    if (!drawing) return;
+    if (!drawing || drawing.pointerId !== e.pointerId) return;
 
     if (drawing.kind === 'laser') {
       laserTrail.push({ x: pt.x, y: pt.y, t: Date.now() });
@@ -1466,13 +1427,6 @@
         drawing.modified = true;
         redrawMain();
       }
-      return;
-    }
-
-    if (drawing.kind === 'tape') {
-      drawing.tape.x2 = pt.x;
-      drawing.tape.y2 = pt.y;
-      redrawLive();
       return;
     }
 
@@ -1516,11 +1470,11 @@
   }
 
   function onPointerUp(e) {
+    if (e.pointerType === 'pen') lastPenAt = Date.now();
     activePointers.delete(e.pointerId);
-    clearTimeout(holdSnapTimer);
 
     if (pinchState) {
-      if (activePointers.size === 0) {
+      if (touchPointers().length === 0) {
         if (Date.now() - pinchState.startTime < 260 && pinchState.moved < 24) {
           if (undo() && typeof showToast === 'function') showToast('↩ Hoàn tác (chạm 2 ngón)', 'info');
         }
@@ -1530,11 +1484,13 @@
     }
 
     if (panState && panState.id === e.pointerId) { panState = null; return; }
-    if (lassoDrag) { lassoDrag = null; scheduleSave(); return; }
+    if (lassoDrag && lassoDrag.pointerId === e.pointerId) { lassoDrag = null; scheduleSave(); return; }
 
     const note = activeNote();
     const ink = curInk();
-    if (!drawing || !note || !ink) { drawing = null; return; }
+    if (!drawing || drawing.pointerId !== e.pointerId) return;
+    clearTimeout(holdSnapTimer);
+    if (!note || !ink) { drawing = null; return; }
 
     if (drawing.kind === 'stroke') {
       pushUndoSnapshot(note);
@@ -1546,28 +1502,6 @@
       redrawMain();
       redrawLive();
       scheduleSave();
-      return;
-    }
-
-    if (drawing.kind === 'tape') {
-      const t = drawing.tape;
-      const len = Math.hypot(t.x2 - t.x1, t.y2 - t.y1);
-      if (len < 12) {
-        // Chạm ngắn vào băng che có sẵn → lật mở / che lại
-        const existing = hitTestTape(ink, drawing.startX, drawing.startY);
-        if (existing) {
-          existing.revealed = !existing.revealed;
-          scheduleSave();
-        }
-      } else {
-        pushUndoSnapshot(note);
-        ink.strokes.push(t);
-        maybeGrowPageForY(Math.max(t.y1, t.y2));
-        scheduleSave();
-      }
-      drawing = null;
-      redrawMain();
-      redrawLive();
       return;
     }
 
@@ -1900,7 +1834,6 @@
 
     (ink.strokes || []).forEach(s => { if (s.tool === 'highlighter') drawStrokePath(ctx, s, darkPaper); });
     (ink.strokes || []).forEach(s => { if (s.tool !== 'highlighter' && s.kind !== 'tape') drawStrokePath(ctx, s, darkPaper); });
-    (ink.strokes || []).forEach(s => { if (s.kind === 'tape') drawStrokePath(ctx, s, darkPaper); });
     (ink.texts || []).forEach(t => {
       ctx.fillStyle = t.color || (darkPaper ? '#f3f5fb' : '#111827');
       const sz = t.size || 20;
@@ -1988,7 +1921,16 @@
     const er = $('inkEraserMode'), sh = $('inkShapeType');
     if (er) { er.classList.toggle('hidden', curTool !== 'eraser'); er.value = eraserMode; }
     if (sh) { sh.classList.toggle('hidden', curTool !== 'shape'); sh.value = shapeType; }
-    $('inkPalmBtn')?.classList.toggle('active', palmReject);
+    const palmBtn = $('inkPalmBtn');
+    if (palmBtn) {
+      palmBtn.classList.toggle('active', palmMode !== 'off');
+      palmBtn.textContent = palmMode === 'pen' ? '✋ Chỉ bút' : palmMode === 'smart' ? '🖐️ Lọc tì tay' : '☝️ Tự do';
+      palmBtn.title = palmMode === 'pen'
+        ? 'Chỉ nhận bút cảm ứng để viết, ngón tay/lòng bàn tay cuộn trang (bấm để đổi chế độ)'
+        : palmMode === 'smart'
+          ? 'Lọc tì tay thông minh: bút đầu nhỏ vẽ được, lòng bàn tay to bị chặn (bấm để đổi)'
+          : 'Tự do: ngón tay, bút hay chuột đều vẽ được (bấm để đổi)';
+    }
     $('inkSnapBtn')?.classList.toggle('active', autoSnap);
     $('noteInkVisBtn')?.classList.toggle('active', inkVisible);
     $('noteFreeTypeBtn')?.classList.toggle('active', freeType);
@@ -1999,8 +1941,9 @@
     if ($('inkUndoBtn')) $('inkUndoBtn').disabled = !h.undo.length;
     if ($('inkRedoBtn')) $('inkRedoBtn').disabled = !h.redo.length;
 
+    // Luôn giữ touchAction = 'none' trên lớp vẽ để trình duyệt không cướp sự kiện khi bàn tay chạm màn lúc đặt bút
     const live = $('inkLiveCanvas');
-    if (live) live.style.touchAction = palmReject ? 'pan-x pan-y' : 'none';
+    if (live) live.style.touchAction = 'none';
     renderFavPens();
   }
 
@@ -2104,11 +2047,17 @@
     $('inkShapeType')?.addEventListener('change', e => { shapeType = e.target.value; });
 
     $('inkPalmBtn')?.addEventListener('click', () => {
-      palmReject = !palmReject;
-      try { localStorage.setItem(PALM_KEY, palmReject ? '1' : '0'); } catch {}
+      const order = ['pen', 'smart', 'off'];
+      palmMode = order[(order.indexOf(palmMode) + 1) % order.length];
+      try { localStorage.setItem(PALM_KEY, palmMode); } catch {}
       updateToolbarButtons();
       if (typeof showToast === 'function') {
-        showToast(palmReject ? '✋ Bật chống tì tay (ngón tay cuộn, bút vẽ)' : '☝️ Tắt chống tì tay (ngón tay cũng vẽ được)', 'info');
+        const msg = palmMode === 'pen'
+          ? '✋ Chế độ Chỉ bút: chỉ nhận bút cảm ứng, ngón tay để cuộn trang'
+          : palmMode === 'smart'
+            ? '🖐️ Chế độ Lọc tì tay: đầu nhỏ vẽ được, lòng bàn tay to bị chặn'
+            : '☝️ Chế độ Tự do: ngón tay, bút và chuột đều vẽ được';
+        showToast(msg, 'info');
       }
     });
 
@@ -2130,19 +2079,22 @@
       e.target.value = '';
     });
     $('inkExtendBtn')?.addEventListener('click', () => extendInkSpace(460));
-    $('inkToggleTapesBtn')?.addEventListener('click', toggleAllTapes);
     $('inkExportPngBtn')?.addEventListener('click', exportPng);
 
     // Dán Ctrl+V hoạt động ngay cả khi đang ở chế độ Viết tay
     document.addEventListener('paste', handleGlobalPasteInInk);
 
-    // Chạm bằng bút cảm ứng thật → tự chuyển/quay lại chế độ Viết tay ngay cả khi đang gõ chữ
+    // Chạm bằng bút cảm ứng thật → tự chuyển/quay lại chế độ Viết tay & cập nhật khóa bút khi bút lơ lửng
     const sheet = $('notePaperSheet');
     sheet?.addEventListener('pointerdown', e => {
       if (e.pointerType === 'pen') {
+        lastPenAt = Date.now();
         if (curMode === 'text') setMode('ink');
         else if (curMode === 'ink' && typingPassthrough) resumeInkDrawing();
       }
+    });
+    sheet?.addEventListener('pointermove', e => {
+      if (e.pointerType === 'pen') lastPenAt = Date.now();
     });
     sheet?.addEventListener('click', e => {
       if (curMode !== 'text' && !typingPassthrough) return;
@@ -2151,13 +2103,6 @@
       const ink = curInk();
       if (!note || !ink) return;
       const pt = toInkCoords(e);
-      const tape = hitTestTape(ink, pt.x, pt.y);
-      if (tape) {
-        tape.revealed = !tape.revealed;
-        redrawMain();
-        scheduleSave();
-        return;
-      }
       if (shouldAutoCreateFreeBox(note, false) && isClickOnEmptyPaper(e)) {
         createFreeTextBox(pt.x, pt.y, note, true);
       }
@@ -2239,7 +2184,7 @@
     eraseAt,
     selectByLasso,
     applyLassoAction,
-    toggleAllTapes,
+    shouldRejectTouch,
     extendInkSpace,
     flushInkSave,
     setTool: t => { resumeInkDrawing(); curTool = t; renderPaletteAndSizes(); updateToolbarButtons(); },
