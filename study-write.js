@@ -625,7 +625,7 @@
   function shouldRejectWriteTouch(e) {
     if (!e || e.pointerType !== 'touch') return false;
     const now = Date.now();
-    const penLock = state.lastPenAt > 0 && (now - state.lastPenAt) < 1200;
+    const penLock = state.lastPenAt > 0 && (now - state.lastPenAt) < 200;
     if (state.palmMode === 'pen') return true;
     if (penLock || state.activeStroke) return true;
     if (state.palmMode === 'smart') {

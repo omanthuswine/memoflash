@@ -1178,9 +1178,11 @@
   }
 
   // ── Phân biệt Bút cảm ứng vs Tì tay thực sự (3 chế độ: pen / smart / off) ──
+  const PEN_LOCK_MS = 200;
+
   function shouldRejectTouch(e, mode = palmMode, lastPenTimestamp = lastPenAt, nowTs = Date.now(), activeDraw = drawing) {
     if (!e || e.pointerType !== 'touch') return false;
-    const penLock = lastPenTimestamp > 0 && (nowTs - lastPenTimestamp) < 1200;
+    const penLock = lastPenTimestamp > 0 && (nowTs - lastPenTimestamp) < PEN_LOCK_MS;
     const strokeLock = Boolean(activeDraw);
     if (mode === 'pen') return true;
     if (penLock || strokeLock) return true;
@@ -1188,6 +1190,13 @@
       const w = Number(e.width) || 0;
       const h = Number(e.height) || 0;
       if (Math.max(w, h) >= 32 || (w * h >= 900)) return true;
+    }
+    return false;
+  }
+
+  function hasActivePen() {
+    for (const p of activePointers.values()) {
+      if (p.type === 'pen') return true;
     }
     return false;
   }
@@ -1258,8 +1267,8 @@
     }
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType, t: now });
 
-    // Nếu bút đang hoạt động/lơ lửng (1.2s) hoặc đang kéo nét → bỏ qua mọi touch (kể cả lòng bàn tay chạm màn)
-    const penBusy = e.pointerType === 'touch' && ((lastPenAt > 0 && now - lastPenAt < 1200) || (drawing && drawing.pointerId !== e.pointerId));
+    // Chỉ khóa touch khi bút ĐANG chạm hoặc mới nhấc trong 200ms → nhấc bút xong là tay vuốt xuống được NGAY không delay
+    const penBusy = e.pointerType === 'touch' && (hasActivePen() || (lastPenAt > 0 && now - lastPenAt < PEN_LOCK_MS) || (drawing && drawing.pointerId !== e.pointerId));
     if (penBusy) return;
 
     // 2 ngón tay (CHỈ tính pointerType === 'touch', không bao giờ tính bút + bàn tay) → Pinch zoom & 2-ngón Hoàn tác
@@ -1279,9 +1288,11 @@
       return;
     }
 
-    // Palm Rejection: bỏ qua chạm tay/lòng bàn tay (ở chế độ Chỉ bút hoặc chạm diện rộng ở Lọc tì tay) → chuyển thành cuộn trang
+    // Palm Rejection: bỏ qua chạm tay để vẽ → chuyển ngay thành vuốt cuộn trang (không delay)
     if (shouldRejectTouch(e, palmMode, lastPenAt, now, drawing)) {
       if (e.pointerType === 'touch' && (!drawing || drawing.kind === 'laser')) {
+        e.preventDefault();
+        try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
         panState = { id: e.pointerId, lastX: e.clientX, lastY: e.clientY, sl: vp.scrollLeft, st: vp.scrollTop };
       }
       return;
@@ -1357,7 +1368,7 @@
   }
 
   function onPointerMove(e) {
-    if (e.pointerType === 'pen') lastPenAt = Date.now();
+    if (e.pointerType === 'pen' && ((e.buttons > 0) || (e.pressure > 0))) lastPenAt = Date.now();
     if (activePointers.has(e.pointerId)) {
       activePointers.set(e.pointerId, { ...activePointers.get(e.pointerId), x: e.clientX, y: e.clientY });
     }
@@ -1379,7 +1390,8 @@
     }
 
     if (panState && panState.id === e.pointerId) {
-      if (lastPenAt > 0 && Date.now() - lastPenAt < 1200) { panState = null; return; }
+      if (hasActivePen() || (lastPenAt > 0 && Date.now() - lastPenAt < PEN_LOCK_MS)) { panState = null; return; }
+      e.preventDefault();
       const vp = $('notePaperWrapper');
       if (vp) {
         vp.scrollLeft = panState.sl - (e.clientX - panState.lastX);
@@ -2094,7 +2106,7 @@
       }
     });
     sheet?.addEventListener('pointermove', e => {
-      if (e.pointerType === 'pen') lastPenAt = Date.now();
+      if (e.pointerType === 'pen' && ((e.buttons > 0) || (e.pressure > 0))) lastPenAt = Date.now();
     });
     sheet?.addEventListener('click', e => {
       if (curMode !== 'text' && !typingPassthrough) return;

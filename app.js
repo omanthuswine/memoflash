@@ -1555,6 +1555,7 @@ document.addEventListener('click', e => {
 // ================================================================
 // NAVIGATION
 // ================================================================
+const LAST_VIEW_KEY = 'memoflash_lastView';
 let currentView = 'home';
 
 function navigateTo(view) {
@@ -1580,6 +1581,7 @@ function navigateTo(view) {
   sidebar.classList.remove('mobile-open');
   document.getElementById('sidebarBackdrop')?.classList.add('hidden');
   currentView = view;
+  try { localStorage.setItem(LAST_VIEW_KEY, view); } catch {}
   if (view === 'home') renderHome();
   if (view === 'study') renderStudySetup();
   if (view === 'decks') renderDecks();
@@ -4940,9 +4942,32 @@ function showNoteContent(target, html) {
   target.replaceChildren(...draft.childNodes);
 }
 
-// Nhớ ghi chú đang xem (riêng trên máy này) → vào lại trang Ghi chú là mở tiếp, không phải bấm "Hiện DS" chọn lại
+// Nhớ ghi chú đang xem & vị trí cuộn (riêng trên máy này) → tải lại trang vẫn giữ nguyên chỗ
 const LAST_NOTE_KEY = 'memoflash_lastNoteId';
+const NOTE_SCROLL_KEY = 'memoflash_note_scroll_v1';
 let lastRenderedNoteId = null;
+
+function saveNoteScrollPos() {
+  if (!activeNoteId) return;
+  const wp = document.getElementById('notePaperWrapper');
+  if (!wp) return;
+  try {
+    localStorage.setItem(NOTE_SCROLL_KEY, JSON.stringify({ id: activeNoteId, top: Math.round(wp.scrollTop) }));
+  } catch {}
+}
+
+function restoreNoteScrollPos(noteId) {
+  const wp = document.getElementById('notePaperWrapper');
+  if (!wp || !noteId) return;
+  try {
+    const raw = JSON.parse(localStorage.getItem(NOTE_SCROLL_KEY) || 'null');
+    if (raw && raw.id === noteId && Number.isFinite(raw.top) && raw.top > 0) {
+      wp.scrollTop = raw.top;
+    } else {
+      wp.scrollTop = 0;
+    }
+  } catch {}
+}
 
 function renderNoteEditor() {
   const emptyState = document.getElementById('noteEmptyState');
@@ -4953,6 +4978,7 @@ function renderNoteEditor() {
     try { last = localStorage.getItem(LAST_NOTE_KEY); } catch {}
     if (last && db.notes.some(n => n.id === last)) activeNoteId = last;
   }
+  const switchedNote = lastRenderedNoteId !== (activeNoteId || null);
   if (lastRenderedNoteId && lastRenderedNoteId !== activeNoteId) stopNoteTts();
   lastRenderedNoteId = activeNoteId || null;
   if (activeNoteId) { try { localStorage.setItem(LAST_NOTE_KEY, activeNoteId); } catch {} }
@@ -4999,6 +5025,7 @@ function renderNoteEditor() {
   }
   window.notesOrgApi?.onNoteOpened?.(note);
   window.notesInkApi?.onNoteOpened?.(note);
+  if (switchedNote) setTimeout(() => restoreNoteScrollPos(note.id), 75);
 }
 
 window.memoOpenNote = id => {
@@ -5316,13 +5343,17 @@ document.getElementById('notePaperWrapper')?.addEventListener('wheel', e => {
 // Cuộn trang: chỉ cập nhật số trang & vị trí khung ảnh, tối đa 1 lần mỗi khung hình.
 // (Trước đây mỗi sự kiện cuộn lại đếm lại toàn bộ chữ của ghi chú → giật khi ghi chú dài)
 let noteScrollRaf = 0;
+let noteScrollSaveTimer = null;
 document.getElementById('notePaperWrapper')?.addEventListener('scroll', () => {
-  if (noteScrollRaf) return;
-  noteScrollRaf = requestAnimationFrame(() => {
-    noteScrollRaf = 0;
-    updatePageCounter(lastNotePageCount);
-    if (selectedNoteImg) updateSelectedImageOverlay();
-  });
+  if (!noteScrollRaf) {
+    noteScrollRaf = requestAnimationFrame(() => {
+      noteScrollRaf = 0;
+      updatePageCounter(lastNotePageCount);
+      if (selectedNoteImg) updateSelectedImageOverlay();
+    });
+  }
+  clearTimeout(noteScrollSaveTimer);
+  noteScrollSaveTimer = setTimeout(saveNoteScrollPos, 250);
 }, { passive: true });
 
 // ================================================================
@@ -7627,7 +7658,10 @@ function init() {
 
   // ── CRITICAL: Lưu ngay khi tắt tab/trình duyệt ──────────────────
   window.addEventListener('beforeunload', () => {
-    // Lưu note đang edit ngay lập tức (không chờ auto-save timer)
+    // Lưu note đang edit & vị trí cuộn ngay lập tức (không chờ auto-save timer)
+    if (typeof saveNoteScrollPos === 'function' && currentView === 'notes') {
+      try { saveNoteScrollPos(); } catch {}
+    }
     if (typeof saveActiveNote === 'function') {
       try { saveActiveNote(); } catch {}
     }
@@ -7699,6 +7733,13 @@ async function startApp() {
   };
   init();
   document.dispatchEvent(new Event('memoflash:ready')); // dữ liệu đã nạp – các module riêng (focus.js) bắt đầu dùng db
+  // Khôi phục đúng màn hình đang dùng trước khi tải lại trang (Ghi chú, Học ngay, Góc học tập...)
+  try {
+    const savedView = localStorage.getItem(LAST_VIEW_KEY);
+    if (savedView && savedView !== 'home' && document.getElementById(`view-${savedView}`)) {
+      navigateTo(savedView);
+    }
+  } catch {}
 }
 
 startApp();
