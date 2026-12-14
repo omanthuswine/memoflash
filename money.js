@@ -219,7 +219,7 @@
     const list = inMonth.filter(x => {
       if (filterCat && (CAT[x.cat] ? x.cat : 'khac') !== filterCat) return false;
       if (searchQuery) {
-        const hay = `${x.note || ''} ${catOf(x.cat).name}`.toLocaleLowerCase('vi');
+        const hay = searchKey(`${x.note || ''} ${catOf(x.cat).name}`);
         if (!hay.includes(searchQuery)) return false;
       }
       return true;
@@ -287,7 +287,7 @@
     $('mnNote')?.focus();
   });
   $('mnSearch')?.addEventListener('input', e => {
-    searchQuery = e.target.value.trim().toLocaleLowerCase('vi');
+    searchQuery = searchKey(e.target.value.trim());
     render();
   });
   $('mnDate')?.addEventListener('change', renderDateHint);

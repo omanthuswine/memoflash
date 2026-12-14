@@ -1428,6 +1428,14 @@ function containsWholeWords(text, part) {
   return ` ${text} `.includes(` ${part} `);
 }
 
+// Từ phủ định làm nghĩa đảo ngược: "không tốt" ≠ "tốt". Bỏ qua "không/chưa" đứng cuối câu vì đó là từ để hỏi ("bạn khỏe không").
+function hasNegation(clean) {
+  const words = clean.split(' ');
+  return words.some((w, i) => /^(not|no|never|cannot|đừng|chẳng)$/.test(w)
+    || (/^(không|khong|chưa)$/.test(w) && i < words.length - 1)
+    || (w === 't' && /n$/.test(words[i - 1] || '')));
+}
+
 function evaluateTypeAnswer(userInput, target) {
   const userClean = cleanAnswerText(userInput);
   if (!userClean) return { pct: 0, status: 'empty' };
@@ -1445,13 +1453,22 @@ function evaluateTypeAnswer(userInput, target) {
       bestScore = Math.max(bestScore, 95);
     }
 
+    // Thừa / thiếu từ phủ định là sai nghĩa, dù chữ gần giống hệt
+    if (hasNegation(userClean) !== hasNegation(seg)) {
+      bestScore = Math.max(bestScore, Math.min(40, Math.round(similarity(userClean, seg) * 100)));
+      continue;
+    }
+
     // Substring / contained meaning match (e.g. user typed "đại lộ", seg is "đại lộ đường lớn")
     // Chỉ tính khi khớp TRỌN TỪ – tránh gõ "ion" lại được chấm đúng "information"
-    if (userClean.length >= 3 && containsWholeWords(seg, userClean)) {
+    // và đủ khoảng 40% số từ – tránh gõ mỗi "the" lại đúng "the United Kingdom"
+    const nUser = userClean.split(' ').length, nSeg = seg.split(' ').length;
+    const enoughWords = Math.min(nUser, nSeg) / Math.max(nUser, nSeg) >= 0.4;
+    if (enoughWords && userClean.length >= 3 && containsWholeWords(seg, userClean)) {
       const lenRatio = userClean.length / seg.length;
       const subScore = Math.max(88, Math.round(lenRatio * 100));
       bestScore = Math.max(bestScore, subScore);
-    } else if (seg.length >= 3 && containsWholeWords(userClean, seg)) {
+    } else if (enoughWords && seg.length >= 3 && containsWholeWords(userClean, seg)) {
       bestScore = Math.max(bestScore, 88);
     }
 
@@ -1864,8 +1881,9 @@ document.addEventListener('memoflash:ready', () => { if (currentView === 'home')
 // TODAY'S REVIEW (HOME)
 // ================================================================
 function isNoteDue(note) {
-  // Ghi chú nháp (đã tắt "Ôn tập") không bao giờ vào danh sách cần ôn
-  if (!note || note.noReview || !note.content || !noteHasContent(note)) return false;
+  // Ghi chú nháp (đã tắt "Ôn tập") không bao giờ vào danh sách cần ôn.
+  // Ghi chú chỉ viết tay có content rỗng → phải hỏi noteHasContent, không được xét riêng note.content
+  if (!note || note.noReview || !noteHasContent(note)) return false;
   const t = todayStr();
   return !note.dueDate || note.dueDate <= t;
 }
@@ -2049,6 +2067,8 @@ document.getElementById('noteReviewExitBtn')?.addEventListener('click', endNoteR
 // FOLDER SYSTEM
 // ================================================================
 let selectedFolderId = '__all__'; // '__all__' | '__none__' | folderId
+const expandedFolderIds = new Set(); // thư mục đang mở trong cây (cây được vẽ lại sau mỗi lần bấm)
+let lastTreeSelection = '__all__';
 
 function getDescendantFolderIds(folderId, seen = new Set()) {
   if (seen.has(folderId)) return []; // chặn vòng lặp cha-con
@@ -2118,6 +2138,11 @@ function renderFolderTree() {
     const selFolder = db.folders.find(f => f.id === selectedFolderId);
     if (!selFolder || !isDeckFolder(selFolder)) selectedFolderId = '__all__';
   }
+  // Vừa chọn thư mục khác → mở các thư mục cha để luôn thấy thư mục đang chọn
+  if (selectedFolderId !== lastTreeSelection) {
+    lastTreeSelection = selectedFolderId;
+    buildBreadcrumb(selectedFolderId).slice(0, -1).forEach(c => expandedFolderIds.add(c.id));
+  }
 
   // "All" entry
   const allEl = makeFolderTreeItem({
@@ -2161,7 +2186,8 @@ function renderFolderTreeNode(folder, depth = 0) {
   const toggle = document.createElement('span');
   toggle.className = `folder-item-toggle ${children.length ? '' : 'leaf'}`;
   toggle.textContent = '▶';
-  let expanded = false;
+  let expanded = expandedFolderIds.has(folder.id);
+  toggle.classList.toggle('expanded', expanded);
 
   const emoji = document.createElement('span');
   emoji.className = 'folder-item-emoji';
@@ -2208,12 +2234,13 @@ function renderFolderTreeNode(folder, depth = 0) {
 
   // Children container
   const childrenEl = document.createElement('div');
-  childrenEl.className = 'folder-children collapsed';
+  childrenEl.className = `folder-children${expanded ? '' : ' collapsed'}`;
   children.forEach(child => childrenEl.appendChild(renderFolderTreeNode(child, depth + 1)));
 
   toggle.addEventListener('click', e => {
     e.stopPropagation();
     expanded = !expanded;
+    if (expanded) expandedFolderIds.add(folder.id); else expandedFolderIds.delete(folder.id);
     childrenEl.classList.toggle('collapsed', !expanded);
     toggle.classList.toggle('expanded', expanded);
   });
@@ -2261,7 +2288,7 @@ function makeFolderTreeItem({ id, emoji, name, count, isSpecial }) {
 let deckSearchQuery = '';
 let deckSortMode = 'default';
 document.getElementById('deckSearchInput')?.addEventListener('input', e => {
-  deckSearchQuery = e.target.value.trim().toLocaleLowerCase('vi');
+  deckSearchQuery = searchKey(e.target.value.trim());
   renderDeckGrid();
 });
 document.getElementById('deckSortSelect')?.addEventListener('change', e => {
@@ -2273,8 +2300,8 @@ function renderDeckGrid() {
   const allDecks = getDecksInView(selectedFolderId);
   let decks = deckSearchQuery
     ? allDecks.filter(d =>
-        (d.name || '').toLocaleLowerCase('vi').includes(deckSearchQuery) ||
-        (d.desc || '').toLocaleLowerCase('vi').includes(deckSearchQuery)
+        searchKey(d.name).includes(deckSearchQuery) ||
+        searchKey(d.desc).includes(deckSearchQuery)
       )
     : [...allDecks];
   if (deckSortMode === 'due') {
@@ -2403,6 +2430,7 @@ function saveFolder() {
     showToast('Đã cập nhật thư mục', 'success');
   } else {
     db.folders.push({ id: uid(), name, parentId, scope: folderModalScope, color: folderSelectedColor, emoji: folderSelectedEmoji, createdAt: new Date().toISOString() });
+    if (parentId) expandedFolderIds.add(parentId); // để thấy ngay thư mục con vừa tạo
     showToast('Đã tạo thư mục!', 'success');
   }
 
@@ -2803,7 +2831,7 @@ function setupImageUpload(side) {
 }
 
 function handleImageFile(side, file) {
-  if (file.size > 5 * 1024 * 1024) { showToast('Ảnh quá lớn (tối đa 5MB)', 'warning'); return; }
+  if (file.size > 25 * 1024 * 1024) { showToast('Ảnh quá lớn (tối đa 25MB)', 'warning'); return; }
   const reader = new FileReader();
   reader.onload = async e => {
     // Nén giống ảnh trong ghi chú – ảnh gốc vài MB sẽ nhanh chóng làm đầy bộ nhớ trình duyệt
@@ -4768,7 +4796,7 @@ function applyNoteStyling(note) {
   const font = note.fontFamily || 'inter';
   const size = note.fontSize || '16';
 
-  sheet.className = `note-paper-sheet paper-${paper} pattern-${pattern} width-${width} font-${font} size-${size}`;
+  sheet.className = `note-paper-sheet paper-${paper} pattern-${pattern} width-${width} font-${font} size-${size}${isNotePaged() ? ' paged' : ''}`;
 
   const paperSel = document.getElementById('notePaperThemeSelect');
   if (paperSel) paperSel.value = paper;
@@ -4873,7 +4901,7 @@ function updatePageCounter(totalPages) {
 
 function currentNotePage(totalPages = lastNotePageCount || 1) {
   const wrapper = document.getElementById('notePaperWrapper');
-  const pageHeight = notePagination.count ? notePagination.pitch * notePagination.zoom : 1123 * (currentNoteZoom / 100);
+  const pageHeight = notePagination.count ? notePagination.pitch * noteEffectiveZoom() : 1123 * noteEffectiveZoom();
   return Math.max(1, Math.min(totalPages, Math.floor((wrapper.scrollTop + wrapper.clientHeight / 3) / pageHeight) + 1));
 }
 
@@ -4884,7 +4912,7 @@ function scrollToNotePage(p) {
   p = Math.max(1, Math.min(total, p || 1));
   const pageEl = document.querySelectorAll('#notePaperSheet .note-page')[p - 1];
   if (pageEl) wrapper.scrollTop += pageEl.getBoundingClientRect().top - wrapper.getBoundingClientRect().top - 16;
-  else wrapper.scrollTop = (p - 1) * 1123 * (currentNoteZoom / 100); // chế độ cuộn liền: trang ước lượng theo khổ A4
+  else wrapper.scrollTop = (p - 1) * 1123 * noteEffectiveZoom(); // chế độ cuộn liền: trang ước lượng theo khổ A4
   updatePageCounter(total);
   return p;
 }
@@ -5066,6 +5094,8 @@ window.notesCoreBridge = {
   hydrateNoteImages,
   schedulePaginate: typeof schedulePaginate === 'function' ? schedulePaginate : (() => {}),
   setNotePageZoom: typeof setNotePageZoom === 'function' ? setNotePageZoom : (() => {}),
+  getNotePageZoom: () => currentNoteZoom,
+  getPagePitch: () => (notePagination.count ? notePagination.pitch : 0),
   triggerNoteAutoSave: typeof triggerNoteAutoSave === 'function' ? triggerNoteAutoSave : (() => {}),
   setupNoteImages: typeof setupNoteImages === 'function' ? setupNoteImages : (() => {}),
   lightCleanPastedHtml: typeof lightCleanPastedHtml === 'function' ? lightCleanPastedHtml : (s => s),
@@ -5172,14 +5202,15 @@ function saveActiveNote() {
   const statusEl = document.getElementById('noteSaveStatus');
 
   // Only save if something changed
-  if (note.title === title &&
-      note.content === content &&
-      note.folderId === folderId &&
-      note.paperTheme === paperTheme &&
+  // (ghi chú cũ chưa có các trường kiểu giấy/phông → so với giá trị mặc định, nếu không chỉ mở xem cũng bị tính là sửa)
+  const sameMeta = (note.title || 'Ghi chú mới') === title &&
+      (note.folderId || '') === folderId &&
+      (note.paperTheme || 'modern') === paperTheme &&
       (note.paperPattern || 'none') === paperPattern &&
-      note.pageWidth === pageWidth &&
-      note.fontFamily === fontFamily &&
-      note.fontSize === fontSize) {
+      (note.pageWidth || 'standard') === pageWidth &&
+      (note.fontFamily || 'inter') === fontFamily &&
+      String(note.fontSize || '16') === fontSize;
+  if (sameMeta && note.content === content) {
     // Gõ rồi xóa đi (nội dung như cũ) → trước đây trạng thái kẹt mãi ở "Đang chỉnh sửa..."
     if (statusEl) { statusEl.textContent = '✅ Đã lưu'; statusEl.classList.remove('saving'); }
     intentionalImageRemovals = 0; // vd. xóa ảnh rồi bấm Hoàn tác → không còn gì "cố ý xóa" nữa
@@ -5199,7 +5230,9 @@ function saveActiveNote() {
   note.pageWidth = pageWidth;
   note.fontFamily = fontFamily;
   note.fontSize = fontSize;
-  note.updatedAt = new Date().toISOString();
+  // App tự dọn HTML cũ khi mở ghi chú (người dùng không gõ gì) → lưu lại nhưng không tính là "vừa sửa":
+  // nếu không, mở xem bản cũ trên máy này sẽ thắng bản mới hơn ở máy kia khi đồng bộ
+  if (noteEditedSinceRender || !sameMeta) note.updatedAt = new Date().toISOString();
   saveDB();
 
   if (statusEl) {
@@ -5257,16 +5290,59 @@ function getSavedDeviceNoteZoom() {
   return 100;
 }
 
-function setNotePageZoom(percent, save = true) {
+// Tờ giấy có KHỔ CỐ ĐỊNH (như Word / GoodNotes): thu phóng là phóng cả tờ, gồm chữ, ảnh, nét viết tay, ô chữ, dòng kẻ.
+// Trước đây tờ giấy rộng "100% màn hình" nên khi phóng to nó bị co lại theo màn hình: chữ gõ to lên nhưng nét viết tay
+// và ô chữ đứng yên, lệch hẳn khỏi nhau; xoay máy hay mở/đóng danh sách cũng bị lệch như vậy.
+const NOTE_SHEET_WIDTHS = { standard: 820, wide: 1120 };
+let noteSheetFit = 1; // màn hình hẹp hơn tờ giấy → 100% nghĩa là "vừa khít bề ngang màn hình"
+
+function noteEffectiveZoom() {
+  return (currentNoteZoom / 100) * noteSheetFit;
+}
+
+function layoutNoteSheet() {
+  const sheet = document.getElementById('notePaperSheet');
+  const wrapper = document.getElementById('notePaperWrapper');
+  if (!sheet || !wrapper) return;
+  const cs = getComputedStyle(wrapper);
+  const avail = wrapper.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+  if (avail > 0) {
+    const fixed = sheet.classList.contains('width-full') ? 0 : (sheet.classList.contains('width-wide') ? NOTE_SHEET_WIDTHS.wide : NOTE_SHEET_WIDTHS.standard);
+    // Điện thoại + ghi chú chỉ có chữ: dàn chữ theo màn hình cho dễ đọc (không có nét vẽ nào để bị lệch)
+    const ink = db.notes.find(n => n.id === activeNoteId)?.ink;
+    const reflow = fixed > 0 && avail < 560 && sheet.classList.contains('pattern-none')
+      && !ink?.strokes?.length && !ink?.texts?.length && window.notesInkApi?.getMode?.() !== 'ink';
+    const base = fixed && !reflow ? fixed : Math.floor(avail);
+    sheet.classList.toggle('sheet-reflow', reflow);
+    sheet.style.width = `${base}px`;
+    sheet.style.maxWidth = 'none';
+    noteSheetFit = Math.min(1, avail / base);
+  }
+  sheet.style.zoom = noteEffectiveZoom();
+}
+
+// anchor: điểm trên màn hình phải đứng yên khi thu phóng (con trỏ chuột / giữa 2 ngón tay); mặc định là mép trên vùng xem
+function setNotePageZoom(percent, save = true, anchor = null) {
   percent = Math.round(Number(percent));
-  if (isNaN(percent)) percent = 100;
+  if (!percent || isNaN(percent)) percent = currentNoteZoom || 100; // ô % để trống → giữ nguyên (trước đây tụt xuống 30%)
   percent = Math.max(30, Math.min(250, percent));
   currentNoteZoom = percent;
 
   const sheet = document.getElementById('notePaperSheet');
-  if (sheet) {
-    sheet.style.zoom = percent / 100;
-    sheet.style.setProperty('--note-zoom', percent / 100);
+  const wrapper = document.getElementById('notePaperWrapper');
+  if (sheet && wrapper) {
+    const w = wrapper.getBoundingClientRect();
+    const ax = anchor ? anchor.x : w.left + wrapper.clientWidth / 2;
+    const ay = anchor ? anchor.y : w.top;
+    const before = sheet.getBoundingClientRect();
+    const zoomBefore = before.width / (sheet.offsetWidth || 1);
+    layoutNoteSheet();
+    const after = sheet.getBoundingClientRect();
+    const zoomAfter = after.width / (sheet.offsetWidth || 1);
+    if (before.width > 0 && after.width > 0 && zoomBefore > 0) {
+      wrapper.scrollLeft += after.left + ((ax - before.left) / before.width) * after.width - ax;
+      if (anchor || wrapper.scrollTop > 2) wrapper.scrollTop += after.top + ((ay - before.top) / zoomBefore) * zoomAfter - ay;
+    }
   }
 
   const slider = document.getElementById('noteZoomSlider');
@@ -5286,6 +5362,19 @@ function setNotePageZoom(percent, save = true) {
       try { localStorage.setItem(noteZoomStorageKey(), String(percent)); } catch {}
     }, 250);
   }
+}
+
+// Vùng xem đổi bề rộng (xoay máy, mở/đóng danh sách, toàn màn hình...) → canh lại tờ giấy cho vừa
+if ('ResizeObserver' in window) {
+  const wrapperEl = document.getElementById('notePaperWrapper');
+  let lastWrapperWidth = 0;
+  if (wrapperEl) new ResizeObserver(() => {
+    if (currentView !== 'notes' || !wrapperEl.clientWidth) return;
+    if (wrapperEl.clientWidth !== lastWrapperWidth) {
+      lastWrapperWidth = wrapperEl.clientWidth;
+      setNotePageZoom(currentNoteZoom, false);
+    } else window.notesInkApi?.syncCanvasSize?.();
+  }).observe(wrapperEl);
 }
 
 let noteOrientResizeTimer = null;
@@ -5335,10 +5424,44 @@ document.getElementById('noteZoomInput')?.addEventListener('keydown', e => {
 document.getElementById('notePaperWrapper')?.addEventListener('wheel', e => {
   if (e.ctrlKey) {
     e.preventDefault();
+    if (!e.deltaY) return;
     const delta = e.deltaY < 0 ? 5 : -5;
-    setNotePageZoom(currentNoteZoom + delta);
+    setNotePageZoom(currentNoteZoom + delta, true, { x: e.clientX, y: e.clientY });
   }
 }, { passive: false });
+
+// Chụm 2 ngón khi đang Gõ chữ (chế độ Viết tay đã có xử lý riêng trong notes-ink.js)
+(() => {
+  const wrapper = document.getElementById('notePaperWrapper');
+  if (!wrapper) return;
+  let pinch = null;
+  const read = e => {
+    const [a, b] = e.touches;
+    return { dist: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY) || 1, x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
+  };
+  wrapper.addEventListener('touchstart', e => {
+    if (e.touches.length !== 2 || e.target.id === 'inkLiveCanvas') { pinch = null; return; }
+    e.preventDefault();
+    const p = read(e);
+    pinch = { ...p, zoom: currentNoteZoom };
+  }, { passive: false });
+  wrapper.addEventListener('touchmove', e => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const p = read(e);
+    setNotePageZoom(pinch.zoom * (p.dist / pinch.dist), false, p);
+    wrapper.scrollLeft -= p.x - pinch.x;
+    wrapper.scrollTop -= p.y - pinch.y;
+    pinch.x = p.x; pinch.y = p.y;
+  }, { passive: false });
+  const end = e => {
+    if (!pinch || e.touches.length >= 2) return;
+    pinch = null;
+    setNotePageZoom(currentNoteZoom, true);
+  };
+  wrapper.addEventListener('touchend', end);
+  wrapper.addEventListener('touchcancel', end);
+})();
 
 // Cuộn trang: chỉ cập nhật số trang & vị trí khung ảnh, tối đa 1 lần mỗi khung hình.
 // (Trước đây mỗi sự kiện cuộn lại đếm lại toàn bộ chữ của ghi chú → giật khi ghi chú dài)
@@ -5349,6 +5472,7 @@ document.getElementById('notePaperWrapper')?.addEventListener('scroll', () => {
     noteScrollRaf = requestAnimationFrame(() => {
       noteScrollRaf = 0;
       updatePageCounter(lastNotePageCount);
+      window.notesInkApi?.syncCanvasSize?.();
       if (selectedNoteImg) updateSelectedImageOverlay();
     });
   }
@@ -5554,13 +5678,130 @@ window.addEventListener('pointerup', () => {
   document.getElementById('noteContent')?.addEventListener(ev, () => { paginateRunsSinceInput = 0; }));
 document.getElementById('notePaperWrapper')?.addEventListener('wheel', () => { paginateRunsSinceInput = 0; }, { passive: true });
 
-// In / xuất PDF: bỏ chia trang trên màn hình, để trình duyệt tự chia trang giấy thật
-window.addEventListener('beforeprint', () => {
+// ── In / xuất PDF ──
+// Dựng sẵn từng trang A4 đúng như đang thấy trên màn hình (chữ, ảnh, nét viết tay, ô chữ, dòng kẻ) rồi in đúng các trang đó.
+// Trước đây in thẳng giao diện đang cuộn: chỉ ra 1 trang đầu, dính cả thanh menu, nét viết tay lệch khỏi chữ.
+const PRINT_PAGE_W = 793.7; // 210 mm ở 96 dpi
+
+// Vị trí cắt trang: chế độ chia trang có sẵn; cuộn liền thì cắt theo A4 nhưng né, không cắt ngang dòng chữ / ảnh
+function notePrintSlices(sheet, content) {
+  const H = Math.round(sheet.offsetWidth * A4_RATIO);
+  if (notePagination.count) {
+    return Array.from({ length: notePagination.count }, (_, k) => ({ top: k * notePagination.pitch, height: H, inset: 0 }));
+  }
+  const zoom = sheet.getBoundingClientRect().width / sheet.offsetWidth || 1;
+  const y0 = sheet.getBoundingClientRect().top;
+  const blocks = collectPageUnits(content).map(el => { const r = el.getBoundingClientRect(); return { top: (r.top - y0) / zoom, bottom: (r.bottom - y0) / zoom }; });
+  const bottom = Math.max((content.getBoundingClientRect().bottom - y0) / zoom, window.notesInkApi?.getInkBottomPx?.() || 0);
+  const slices = [];
+  let top = 0;
+  while (top < bottom - 1 && slices.length < 500) {
+    const inset = top ? 40 : 0;
+    const limit = top + H - inset - 40;
+    let end = limit;
+    if (limit < bottom) for (const b of blocks) if (b.top < limit && b.bottom > limit && b.top > top + H * 0.5) end = Math.min(end, b.top);
+    slices.push({ top, height: end - top, inset });
+    top = end;
+  }
+  return slices.length ? slices : [{ top: 0, height: H, inset: 0 }];
+}
+
+function buildNotePrintPages() {
+  const sheet = document.getElementById('notePaperSheet');
   const content = document.getElementById('noteContent');
-  if (content) clearPagePushes(content);
-  document.getElementById('notePaperSheet')?.classList.remove('paged');
+  const note = db.notes.find(n => n.id === activeNoteId);
+  if (!sheet || !content || !note || !sheet.offsetWidth) return false;
+  if (isNotePaged()) { paginateRunsSinceInput = 0; paginateNote(); }
+  hideNoteImageBar();
+
+  const zoom = sheet.getBoundingClientRect().width / sheet.offsetWidth || 1;
+  const origin = sheet.getBoundingClientRect();
+  const local = r => ({ top: (r.top - origin.top) / zoom, bottom: (r.bottom - origin.top) / zoom });
+  // Mỗi trang chỉ chép những khối nằm trên trang đó (ghi chú dài chép cả bài × số trang sẽ treo máy)
+  const kids = [...content.childNodes].map(node => {
+    let r;
+    if (node.nodeType === 1) r = node.getBoundingClientRect();
+    else { const g = document.createRange(); g.selectNode(node); r = g.getBoundingClientRect(); }
+    const box = local(r);
+    if (node.nodeType === 1) node.querySelectorAll('img').forEach(im => { box.bottom = Math.max(box.bottom, local(im.getBoundingClientRect()).bottom); }); // ảnh trôi lề cao hơn đoạn chữ
+    return { node, ...box, plain: node.nodeType !== 1 || getComputedStyle(node).display.startsWith('inline') };
+  });
+  const contentBox = content.getBoundingClientRect();
+  const overlay = document.getElementById('inkTextOverlay');
+  const W = sheet.offsetWidth;
+  const slices = notePrintSlices(sheet, content);
+  const res = slices.length > 15 ? 1.4 : 2;
+
+  document.getElementById('notePrintRoot')?.remove();
+  const root = document.createElement('div');
+  root.id = 'notePrintRoot';
+  for (const sl of slices) {
+    const page = document.createElement('div');
+    page.className = 'note-print-page';
+    const paper = document.createElement('div');
+    paper.className = `${sheet.className.replace('sheet-reflow', '')} paged`;
+    paper.style.cssText = `width:${W}px;max-width:none;height:${Math.ceil(W * A4_RATIO)}px;zoom:${PRINT_PAGE_W / W};padding:0`;
+    paper.innerHTML = '<div class="note-pages-layer"><div class="note-page" style="height:100%"></div></div>';
+    paper.firstChild.style.height = '100%';
+    const win = document.createElement('div'); // ô cửa sổ nhìn vào đúng đoạn giấy của trang này
+    win.style.cssText = `position:absolute;left:0;right:0;top:${sl.inset}px;height:${sl.height}px;overflow:hidden`;
+    paper.append(win);
+
+    let first = kids.findIndex(k => k.bottom > sl.top + 0.5);
+    let last = first;
+    if (first >= 0) {
+      for (let i = first; i < kids.length; i++) if (kids[i].top < sl.top + sl.height) last = i;
+      // Chữ nằm trần (không bọc trong đoạn) chảy nối tiếp nhau → phải chép từ đầu cụm mới giữ đúng chỗ xuống dòng
+      while (first > 0 && kids[first].plain) first--;
+      const c = content.cloneNode(false);
+      c.removeAttribute('id'); c.removeAttribute('contenteditable');
+      for (let i = first; i <= last; i++) c.append(kids[i].node.cloneNode(true));
+      const lead = [...c.children].find(x => x === c.firstChild);
+      if (lead) lead.style.setProperty('margin-top', '0', 'important');
+      const cTop = lead || first > 0 ? kids[first].top : local(contentBox).top;
+      c.style.cssText += `;position:absolute;display:flow-root;min-height:0;padding-top:0;margin:0;left:${(contentBox.left - origin.left) / zoom}px;width:${contentBox.width / zoom}px;top:${cTop - sl.top}px`;
+      win.append(c);
+    }
+
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(W * res); cv.height = Math.round(sl.height * res);
+    // Đổi thành ảnh: Chrome/Edge in thẳng thẻ <canvas> bị co sai tỉ lệ → nét viết lệch khỏi chữ
+    if (window.notesInkApi?.paintInkRange?.(cv.getContext('2d'), note, sl.top, sl.height, res)) {
+      const im = document.createElement('img');
+      im.decoding = 'sync';
+      im.src = cv.toDataURL('image/png');
+      im.style.cssText = `position:absolute;left:0;top:0;width:${W}px;height:${sl.height}px;max-width:none;z-index:4`;
+      win.append(im);
+    }
+    cv.width = cv.height = 0; // trả bộ nhớ ngay, ghi chú dài có thể tới hàng chục trang
+
+    if (overlay?.children.length) {
+      const o = overlay.cloneNode(true);
+      o.removeAttribute('id');
+      o.querySelectorAll('.ink-tb-bar, .ink-tb-resize').forEach(x => x.remove());
+      o.style.cssText = `inset:auto;left:0;width:${W}px;top:${-sl.top}px;z-index:5`;
+      win.append(o);
+    }
+    page.append(paper);
+    root.append(page);
+  }
+  const style = document.createElement('style');
+  style.textContent = '@page { size: A4 portrait; margin: 0; }';
+  root.append(style);
+  document.body.append(root);
+  document.body.classList.add('note-printing');
+  return true;
+}
+
+function clearNotePrintPages() {
+  document.body.classList.remove('note-printing');
+  document.getElementById('notePrintRoot')?.remove();
+}
+
+window.addEventListener('beforeprint', () => {
+  if (currentView === 'notes' && activeNoteId && !document.getElementById('notePrintRoot')) buildNotePrintPages();
 });
-window.addEventListener('afterprint', () => schedulePaginate(0));
+window.addEventListener('afterprint', clearNotePrintPages);
 
 document.getElementById('notePageModeSelect')?.addEventListener('change', e => {
   db.settings.notePaged = e.target.value === 'paged';
@@ -5704,7 +5945,8 @@ function setupImageResizeHandles() {
   if (!overlay) return;
 
   overlay.querySelectorAll('.resize-handle').forEach(handle => {
-    handle.addEventListener('mousedown', e => {
+    handle.style.touchAction = 'none';
+    handle.addEventListener('pointerdown', e => { // pointer* thay cho mouse*: ngón tay / bút trên tablet cũng kéo được
       if (!selectedNoteImg) return;
       e.preventDefault();
       e.stopPropagation();
@@ -5722,7 +5964,7 @@ function setupImageResizeHandles() {
     });
   });
 
-  window.addEventListener('mousemove', e => {
+  window.addEventListener('pointermove', e => {
     if (!isResizingImage || !selectedNoteImg) return;
     e.preventDefault();
 
@@ -5732,6 +5974,7 @@ function setupImageResizeHandles() {
     } else {
       deltaX = resizeStartX - e.clientX;
     }
+    deltaX /= noteEffectiveZoom(); // px màn hình → px trên giấy (nếu không, phóng 200% thì ảnh chạy nhanh gấp đôi tay kéo)
 
     const newWidthPx = Math.max(80, Math.min(resizePaperWidth, resizeStartWidth + deltaX));
     const pct = Math.max(15, Math.min(100, Math.round((newWidthPx / resizePaperWidth) * 100)));
@@ -5749,7 +5992,7 @@ function setupImageResizeHandles() {
     updateSelectedImageOverlay();
   });
 
-  window.addEventListener('mouseup', () => {
+  const endImageResize = () => {
     if (isResizingImage) {
       isResizingImage = false;
       schedulePaginate(0); // kéo xong mới chia lại trang (1 lần)
@@ -5761,7 +6004,9 @@ function setupImageResizeHandles() {
       setTimeout(() => { suppressImageBarHide = false; }, 0);
       triggerNoteAutoSave();
     }
-  });
+  };
+  window.addEventListener('pointerup', endImageResize);
+  window.addEventListener('pointercancel', endImageResize);
 }
 let suppressImageBarHide = false;
 
@@ -6325,7 +6570,15 @@ document.getElementById('noteTtsBtn')?.addEventListener('click', () => {
   toggleNoteTts(document.getElementById('noteTtsBtn'));
 });
 
-document.getElementById('notePrintBtn')?.addEventListener('click', () => {
+document.getElementById('notePrintBtn')?.addEventListener('click', async () => {
+  clearNotePrintPages();
+  if (buildNotePrintPages()) {
+    // Chờ ảnh giải mã xong, nếu không trang in có thể bị trắng chỗ ảnh
+    await Promise.race([
+      Promise.all([...document.querySelectorAll('#notePrintRoot img')].map(im => im.decode().catch(() => {}))),
+      new Promise(r => setTimeout(r, 4000)),
+    ]);
+  }
   window.print();
 });
 
@@ -6764,7 +7017,7 @@ function execNoteCmd(cmd, val = null) {
     input.onchange = async e => {
       const file = e.target.files[0];
       if (!file) return;
-      if (file.size > 8 * 1024 * 1024) { showToast('Ảnh quá lớn (tối đa 8MB)', 'warning'); return; }
+      if (file.size > 25 * 1024 * 1024) { showToast('Ảnh quá lớn (tối đa 25MB)', 'warning'); return; }
       const reader = new FileReader();
       reader.onload = async ev => {
         const compressed = await compressImageDataUrl(ev.target.result, 1200, 0.82);
@@ -7460,7 +7713,7 @@ document.getElementById('noteContent')?.addEventListener('paste', e => {
     if (item.type.startsWith('image/')) {
       e.preventDefault();
       const blob = item.getAsFile();
-      if (blob.size > 8 * 1024 * 1024) { showToast('Ảnh quá lớn (tối đa 8MB)', 'warning'); return; }
+      if (blob.size > 25 * 1024 * 1024) { showToast('Ảnh quá lớn (tối đa 25MB)', 'warning'); return; }
       const reader = new FileReader();
       reader.onload = async ev => {
         const compressed = await compressImageDataUrl(ev.target.result, 1200, 0.82);
@@ -7597,7 +7850,7 @@ document.getElementById('noteContent')?.addEventListener('drop', e => {
   for (const file of files) {
     if (file.type.startsWith('image/')) {
       e.preventDefault();
-      if (file.size > 8 * 1024 * 1024) { showToast('Ảnh quá lớn (tối đa 8MB)', 'warning'); return; }
+      if (file.size > 25 * 1024 * 1024) { showToast('Ảnh quá lớn (tối đa 25MB)', 'warning'); return; }
       const reader = new FileReader();
       reader.onload = async ev => {
         const compressed = await compressImageDataUrl(ev.target.result, 1200, 0.82);

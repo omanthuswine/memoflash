@@ -1929,7 +1929,9 @@ body.app-loading::after {
 ================================================================ */
 .note-paper-wrapper {
   flex: 1;
-  overflow-y: auto;
+  overflow: auto;                /* phóng to hơn màn hình → cuộn ngang được */
+  scrollbar-gutter: stable;      /* thanh cuộn hiện/ẩn không làm đổi cỡ trang giấy */
+  touch-action: pan-x pan-y;     /* chụm 2 ngón: phóng TRANG GIẤY (JS), không phóng cả giao diện */
   display: block;
   padding: .85rem .9rem 2.5rem .9rem;
   background: var(--bg-2);
@@ -1946,7 +1948,7 @@ body.app-loading::after {
   display: flow-root;
   border-radius: 12px;
   padding: 1.75rem 2rem;
-  transition: max-width .25s ease, background .25s ease, color .25s ease, font-family .2s ease;
+  transition: background .25s ease, color .25s ease, font-family .2s ease;
   position: relative;
   box-shadow: 0 6px 30px rgba(0,0,0,0.12);
   box-sizing: border-box;
@@ -1996,6 +1998,7 @@ body.app-loading::after {
 .note-page-counter {
   position: sticky;
   bottom: 8px;
+  left: 0;
   text-align: right;
   pointer-events: none;
   z-index: 5;
@@ -2676,28 +2679,6 @@ body.app-loading::after {
   border-color: var(--border-hover);
 }
 
-/* Print styling */
-@media print {
-  .sidebar, .note-toolbar, .ink-toolbar, .note-editor-header, .note-footer-bar, .notes-sidebar, .note-image-floating-bar, .header-actions, .note-outline-panel, .note-review-bar, .ink-lasso-bar, .ink-tb-bar, .note-page-counter, .note-tags-bar, .note-crumb-row {
-    display: none !important;
-  }
-  .notes-layout {
-    border: none !important;
-    height: auto !important;
-    display: block !important;
-  }
-  .note-paper-wrapper {
-    padding: 0 !important;
-    background: transparent !important;
-  }
-  .note-paper-sheet {
-    box-shadow: none !important;
-    border: none !important;
-    max-width: 100% !important;
-    padding: 0 !important;
-  }
-}
-
 .notes-drawer-head {
   display: none;
   align-items: center;
@@ -2795,8 +2776,10 @@ body.app-loading::after {
   .toolbar-primary-row::-webkit-scrollbar { display: none; }
   .toolbar-primary-row > * { flex-shrink: 0; }
   .note-paper-wrapper { padding: .4rem .35rem 2rem; }
-  .note-paper-sheet,
-  .note-paper-sheet.paged { padding: 1.1rem 1rem !important; border-radius: 8px; max-width: 100% !important; }
+  /* Chỉ ghi chú thuần chữ trên điện thoại mới dàn lại chữ theo màn hình (xem layoutNoteSheet). Các trường hợp khác
+     giữ nguyên khổ & lề giấy như trên máy tính, nếu không nét viết tay sẽ lệch khỏi chữ khi đổi máy / xoay màn hình */
+  .note-paper-sheet.sheet-reflow,
+  .note-paper-sheet.sheet-reflow.paged { padding: 1.1rem 1rem !important; border-radius: 8px; }
   .note-page-break { width: calc(100% + 2rem); margin-left: -1rem; }
   .note-footer-bar { padding: .3rem .6rem; gap: .4rem; }
   .note-footer-actions { display: none; }
@@ -2857,6 +2840,19 @@ body.app-loading::after {
   font-family: 'Inter', sans-serif;
   color: rgba(128, 128, 128, 0.85);
 }
+/* ── In / xuất PDF: in bản dựng riêng theo từng trang A4 (JS: buildNotePrintPages) ── */
+#notePrintRoot { display: none; }
 @media print {
-  .note-pages-layer { display: none !important; }
+  body.note-printing { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+  body.note-printing > *:not(#notePrintRoot) { display: none !important; }
+  body.note-printing #notePrintRoot { display: block; }
+  .note-print-page {
+    position: relative; overflow: hidden; width: 210mm; height: 296.9mm;
+    break-after: page; break-inside: avoid;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .note-print-page:last-child { break-after: auto; }
+  .note-print-page .note-paper-sheet { margin: 0 !important; min-height: 0 !important; overflow: hidden; border: none !important; transition: none !important; }
+  .note-print-page .note-page { top: 0 !important; border: none; border-radius: 0; box-shadow: none; }
+  .note-print-page .ink-text-box { border-color: transparent !important; background: none !important; }
 }

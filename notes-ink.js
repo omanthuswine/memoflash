@@ -126,6 +126,12 @@
     return { sheet, w, h, scale, logH: h / (scale || 1) };
   }
 
+  // Tỉ lệ phóng thực tế trên màn hình (1 px của tờ giấy = bao nhiêu px màn hình)
+  function screenZoom() {
+    const sheet = $('notePaperSheet');
+    return (sheet?.getBoundingClientRect?.().width || 0) / (sheet?.offsetWidth || 1) || 1;
+  }
+
   function getInkBottomPx() {
     const ink = curInk();
     if (!ink) return 0;
@@ -659,7 +665,7 @@
   // ── Render nét viết, hình khối & hộp chữ lên trang thống nhất ──
   function drawStrokePath(ctx, s, darkPaper) {
     if (s.kind === 'tape') return;
-    if (s.kind === 'shape') { drawShape(ctx, s); return; }
+    if (s.kind === 'shape') { drawShape(ctx, s, darkPaper); return; }
     const pts = s.pts || [];
     if (!pts.length) return;
 
@@ -725,10 +731,15 @@
     ctx.stroke();
   }
 
-  function drawShape(ctx, s) {
+  function drawShape(ctx, s, darkPaper = false) {
     ctx.save();
     ctx.strokeStyle = s.color || '#111827';
     ctx.lineWidth = s.size || 4;
+    if (s.tool === 'highlighter') { // nét dạ quang được nắn thẳng: vẫn trong suốt & to như dạ quang
+      ctx.globalAlpha = 0.34;
+      ctx.globalCompositeOperation = darkPaper ? 'screen' : 'multiply';
+      ctx.lineWidth = Math.max(11, (s.size || 4) * 3.4);
+    }
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
@@ -788,81 +799,120 @@
     ctx.restore();
   }
 
+  // ── Lớp vẽ chỉ phủ phần đang nhìn thấy (cộng nửa màn hình trên & dưới), dời theo khi cuộn ──
+  // Trước đây canvas phủ hết ghi chú: ghi chú dài vượt giới hạn 65.535 px của trình duyệt là mất sạch nét vẽ,
+  // tốn hàng trăm MB bộ nhớ trên tablet, và phóng to thì nét bị mờ vì độ phân giải không tăng theo.
+  const MAX_CANVAS_PX = 10e6;
+  const view = { top: 0, h: 0, res: 1, w: 0, sheetH: 0 };
+  let resTimer = 0;
+
+  function measureView() {
+    const { sheet, w, h } = sheetMetrics();
+    const vp = $('notePaperWrapper');
+    const sr = sheet?.getBoundingClientRect?.();
+    const vr = vp?.getBoundingClientRect?.();
+    const zoom = (sr?.width || w) / (w || 1) || 1;
+    const visTop = sr && vr ? Math.max(0, (vr.top - sr.top) / zoom) : 0;
+    const visH = (vr?.height || 1200) / zoom;
+    const visBottom = Math.min(h, visTop + visH);
+    const top = Math.max(0, Math.floor(Math.min(visTop, h) - visH / 2));
+    const bottom = Math.max(top + 1, Math.min(h, Math.ceil(visBottom + visH / 2)));
+    const dpr = window.devicePixelRatio || 1;
+    const res = Math.min(clamp(dpr * zoom, 0.75, 4), Math.sqrt(MAX_CANVAS_PX / (w * (bottom - top))));
+    return { w, h, visTop: Math.min(visTop, h), visBottom, top, bottom, res };
+  }
+
   function syncCanvasSize() {
     const main = $('inkMainCanvas');
     const live = $('inkLiveCanvas');
-    const overlay = $('noteInkOverlay');
-    if (!main || !live || !overlay) return;
-    const { w, h, scale } = sheetMetrics();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const targetW = Math.max(1, Math.round(w * dpr));
-    const targetH = Math.max(1, Math.round(h * dpr));
-    if (main.width !== targetW || main.height !== targetH || live.width !== targetW || live.height !== targetH) {
-      main.width = targetW; main.height = targetH;
-      live.width = targetW; live.height = targetH;
-      redrawMain();
-      redrawLive();
-    } else if (!main._lastScale || Math.abs(main._lastScale - scale) > 0.01) {
-      redrawMain();
-      redrawLive();
+    if (!main || !live || !$('noteInkOverlay')) return;
+    const m = measureView();
+    const covered = view.w === m.w && view.sheetH === m.h && view.top <= m.visTop && view.top + view.h >= m.visBottom;
+    clearTimeout(resTimer);
+    if (covered) {
+      // Đang chụm/kéo thanh thu phóng: chỉ vẽ lại cho nét khi đã dừng tay
+      if (Math.abs(view.res - m.res) / m.res > 0.04) resTimer = setTimeout(() => { placeCanvases(measureView()); paintStrokes(); redrawLive(); }, 140);
+      return;
     }
-    main._lastScale = scale;
+    const widthChanged = view.w !== m.w;
+    placeCanvases(m);
+    paintStrokes();
+    redrawLive();
+    if (widthChanged) renderTextBoxes();
+  }
+
+  function placeCanvases(m) {
+    Object.assign(view, { top: m.top, h: m.bottom - m.top, res: m.res, w: m.w, sheetH: m.h });
+    for (const c of [$('inkMainCanvas'), $('inkLiveCanvas')]) {
+      const cw = Math.max(1, Math.round(view.w * view.res)), ch = Math.max(1, Math.round(view.h * view.res));
+      if (c.width !== cw) c.width = cw;
+      if (c.height !== ch) c.height = ch;
+      c.style.top = `${view.top}px`;
+      c.style.height = `${view.h}px`;
+    }
+  }
+
+  function strokeYRange(s) {
+    const pad = Math.max(24, (s.size || 4) * 4);
+    let a = Infinity, b = -Infinity;
+    if (Array.isArray(s.pts)) for (const p of s.pts) { if (p[1] < a) a = p[1]; if (p[1] > b) b = p[1]; }
+    else { a = Math.min(s.y1 || 0, s.y2 || 0); b = Math.max(s.y1 || 0, s.y2 || 0); }
+    return [a - pad, b + pad];
+  }
+
+  // Vẽ các nét nằm trong đoạn [topPx, topPx + hPx] của tờ giấy. Trả về false nếu đoạn đó không có nét nào.
+  function paintInkRange(ctx, note, topPx, hPx, res) {
+    const { scale } = sheetMetrics();
+    const y0 = topPx / scale, y1 = (topPx + hPx) / scale;
+    const list = (note.ink?.strokes || []).filter(s => {
+      if (s.kind === 'tape') return false;
+      const [a, b] = strokeYRange(s);
+      return b >= y0 && a <= y1;
+    });
+    if (!list.length) return false;
+    ctx.save();
+    ctx.setTransform(res * scale, 0, 0, res * scale, 0, -topPx * res);
+    const darkPaper = note.paperTheme === 'dark';
+    list.forEach(s => { if (s.tool === 'highlighter') drawStrokePath(ctx, s, darkPaper); }); // dạ quang nằm dưới nét mực
+    list.forEach(s => { if (s.tool !== 'highlighter') drawStrokePath(ctx, s, darkPaper); });
+    ctx.restore();
+    return true;
+  }
+
+  function paintStrokes() {
+    const note = activeNote();
+    const main = $('inkMainCanvas');
+    const ctx = note && main?.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, main.width, main.height);
+    if (inkVisible) paintInkRange(ctx, note, view.top, view.h, view.res);
   }
 
   function redrawMain() {
-    const ink = curInk();
-    const note = activeNote();
-    const main = $('inkMainCanvas');
-    if (!ink || !note || !main) return;
-    const { w, h, scale } = sheetMetrics();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const targetW = Math.max(1, Math.round(w * dpr));
-    const targetH = Math.max(1, Math.round(h * dpr));
-    if (main.width !== targetW) main.width = targetW;
-    if (main.height !== targetH) main.height = targetH;
-
-    const ctx = main.getContext('2d');
-    if (!ctx) return;
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, main.width, main.height);
-    if (!inkVisible) { ctx.restore(); return; }
-
-    ctx.scale(dpr * scale, dpr * scale);
-    const darkPaper = note.paperTheme === 'dark';
-
-    // Dạ quang nằm dưới nét mực
-    (ink.strokes || []).forEach(s => { if (s.tool === 'highlighter') drawStrokePath(ctx, s, darkPaper); });
-    (ink.strokes || []).forEach(s => { if (s.tool !== 'highlighter' && s.kind !== 'tape') drawStrokePath(ctx, s, darkPaper); });
-
-    // Bôi xóa toàn bộ chữ canvas ở layer vẽ tay — nay hiển thị qua #inkTextOverlay để gõ & chọn mượt như Word/OneNote
-    ctx.restore();
-    renderTextBoxes();
+    if (!curInk()) return;
+    syncCanvasSize();
+    paintStrokes();
+    renderTextBoxes(); // chữ gõ tự do nằm ở #inkTextOverlay để gõ & chọn mượt như Word/OneNote
   }
 
   function redrawLive() {
     const note = activeNote();
     const live = $('inkLiveCanvas');
     if (!note || !live) return;
-    const { w, h, scale } = sheetMetrics();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const targetW = Math.max(1, Math.round(w * dpr));
-    const targetH = Math.max(1, Math.round(h * dpr));
-    if (live.width !== targetW) live.width = targetW;
-    if (live.height !== targetH) live.height = targetH;
-
+    const { scale } = sheetMetrics();
     const ctx = live.getContext('2d');
     if (!ctx) return;
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, live.width, live.height);
     if (!inkVisible) { ctx.restore(); return; }
-    ctx.scale(dpr * scale, dpr * scale);
+    ctx.setTransform(view.res * scale, 0, 0, view.res * scale, 0, -view.top * view.res);
 
     const darkPaper = note.paperTheme === 'dark';
     if (drawing) {
       if (drawing.kind === 'stroke') drawStrokePath(ctx, drawing.stroke, darkPaper);
-      else if (drawing.kind === 'shape') drawShape(ctx, drawing.shape);
+      else if (drawing.kind === 'shape') drawShape(ctx, drawing.shape, darkPaper);
       else if (drawing.kind === 'lasso' && drawing.poly.length > 1) {
         ctx.save();
         ctx.strokeStyle = '#7c6ff7';
@@ -913,7 +963,6 @@
   }
 
   function redrawAll() {
-    syncCanvasSize();
     redrawMain();
     redrawLive();
     updateToolbarButtons();
@@ -943,13 +992,15 @@
   function snapYToPaperLine(rawY, note = activeNote()) {
     const { scale } = sheetMetrics();
     const s = scale || 1;
-    const yPx = rawY * s;
+    const pitch = bridge()?.getPagePitch?.() || 0; // chế độ chia trang: dòng kẻ bắt đầu lại từ đầu mỗi trang
+    const pageTop = pitch ? Math.floor((rawY * s) / pitch) * pitch : 0;
+    const yPx = rawY * s - pageTop;
     const pat = note?.paperPattern || 'none';
     let snappedPx = yPx;
     if (pat === 'lined' || pat === 'cornell') snappedPx = Math.max(2, Math.floor(yPx / 32) * 32 + 2);
     else if (pat === 'grid') snappedPx = Math.max(1, Math.floor(yPx / 28) * 28 + 1);
     else if (pat === 'dot') snappedPx = Math.max(1, Math.floor(yPx / 24) * 24 + 1);
-    return round1(snappedPx / s);
+    return round1((pageTop + snappedPx) / s);
   }
 
   function createFreeTextBox(rawX, rawY, note = activeNote(), focusNow = true) {
@@ -985,7 +1036,7 @@
     }
 
     const activeTbId = document.activeElement?.closest?.('.ink-text-box')?.dataset?.tbId || '';
-    if (!focusId && activeTbId && overlay.querySelector(`.ink-text-box[data-tb-id="${activeTbId}"]`)) {
+    if (!focusId && activeTbId && ink.texts.some(t => t.id === activeTbId) && overlay.querySelector(`.ink-text-box[data-tb-id="${activeTbId}"]`)) {
       // Đang gõ dở trong 1 hộp chữ → chỉ cập nhật tọa độ các hộp khác, không làm rớt con trỏ
       return;
     }
@@ -1029,7 +1080,11 @@
       box.appendChild(resize);
       frag.appendChild(box);
 
+      let textAtFocus = t.text || '', undoSaved = false;
+      body.addEventListener('focus', () => { textAtFocus = t.text || ''; undoSaved = false; });
       body.addEventListener('input', () => {
+        // Chụp lại trước khi sửa: Hoàn tác trả về đúng chữ cũ thay vì nuốt luôn phần chữ vừa gõ cùng nét vẽ trước đó
+        if (!undoSaved && t.text) { undoSaved = true; pushUndoSnapshot(note); }
         t.text = body.innerText;
         maybeGrowPageForY(t.y + (box.offsetHeight / s) + 40);
         scheduleSave();
@@ -1047,8 +1102,8 @@
         if (!val) {
           ink.texts = ink.texts.filter(x => x.id !== t.id);
           box.remove();
-          scheduleSave();
-        } else {
+          if (textAtFocus) scheduleSave(); // ô mới tạo mà không gõ gì → coi như chưa có gì xảy ra
+        } else if (body.innerText !== textAtFocus) {
           t.text = body.innerText;
           scheduleSave();
         }
@@ -1090,15 +1145,20 @@
         dragHandle.setPointerCapture?.(e.pointerId);
         const startX = e.clientX, startY = e.clientY, origX = t.x, origY = t.y;
         const curS = sheetMetrics().scale || 1;
+        const pxS = curS * screenZoom(); // px màn hình → tọa độ giấy (có tính thu phóng, ô chữ đi đúng theo tay)
+        let moved = false;
         const onMove = ev => {
-          t.x = clamp(round1(origX + (ev.clientX - startX) / curS), 8, INK_W - 100);
-          t.y = Math.max(0, round1(origY + (ev.clientY - startY) / curS));
+          if (!moved) { moved = true; pushUndoSnapshot(note); }
+          t.x = clamp(round1(origX + (ev.clientX - startX) / pxS), 8, INK_W - 100);
+          t.y = Math.max(0, round1(origY + (ev.clientY - startY) / pxS));
           box.style.left = `${(t.x / INK_W) * 100}%`;
           box.style.top = `${round1(t.y * curS)}px`;
         };
         const onUp = () => {
           dragHandle.removeEventListener('pointermove', onMove);
           dragHandle.removeEventListener('pointerup', onUp);
+          dragHandle.removeEventListener('pointercancel', onUp);
+          if (!moved) return;
           t.y = snapYToPaperLine(t.y, note);
           box.style.top = `${round1(t.y * curS)}px`;
           maybeGrowPageForY(t.y + 80);
@@ -1106,24 +1166,29 @@
         };
         dragHandle.addEventListener('pointermove', onMove);
         dragHandle.addEventListener('pointerup', onUp);
+        dragHandle.addEventListener('pointercancel', onUp);
       });
 
       resize.addEventListener('pointerdown', e => {
         e.preventDefault();
         e.stopPropagation();
         resize.setPointerCapture?.(e.pointerId);
-        const startX = e.clientX, origW = t.w || 340, curS = sheetMetrics().scale || 1;
+        const startX = e.clientX, origW = t.w || 340, pxS = (sheetMetrics().scale || 1) * screenZoom();
+        let moved = false;
         const onMove = ev => {
-          t.w = clamp(round1(origW + (ev.clientX - startX) / curS), 110, INK_W - t.x - 10);
+          if (!moved) { moved = true; pushUndoSnapshot(note); }
+          t.w = clamp(round1(origW + (ev.clientX - startX) / pxS), 110, INK_W - t.x - 10);
           box.style.width = `${(t.w / INK_W) * 100}%`;
         };
         const onUp = () => {
           resize.removeEventListener('pointermove', onMove);
           resize.removeEventListener('pointerup', onUp);
-          scheduleSave();
+          resize.removeEventListener('pointercancel', onUp);
+          if (moved) scheduleSave();
         };
         resize.addEventListener('pointermove', onMove);
         resize.addEventListener('pointerup', onUp);
+        resize.addEventListener('pointercancel', onUp);
       });
 
       if (focusId && t.id === focusId) {
@@ -1207,9 +1272,9 @@
 
   // ── Tọa độ trên tờ giấy thống nhất & Mở rộng khoảng viết ───────
   function toInkCoords(e) {
-    const live = $('inkLiveCanvas');
-    if (!live) return { x: 0, y: 0 };
-    const r = live.getBoundingClientRect();
+    const layer = $('noteInkOverlay'); // lớp phủ trọn tờ giấy (canvas chỉ phủ phần đang xem)
+    if (!layer) return { x: 0, y: 0 };
+    const r = layer.getBoundingClientRect();
     const { logH } = sheetMetrics();
     return {
       x: round1(((e.clientX - r.left) / (r.width || 1)) * INK_W),
@@ -1245,6 +1310,10 @@
       drawing = {
         kind: 'shape',
         snapped: true,
+        // BẮT BUỘC giữ pointerId: thiếu nó thì nhấc bút không ai nhận → hình không được lưu và bút bị khóa luôn
+        pointerId: drawing.pointerId,
+        fromX: drawing.stroke.pts[drawing.stroke.pts.length - 1][0],
+        fromY: drawing.stroke.pts[drawing.stroke.pts.length - 1][1],
         shape: { id: drawing.stroke.id, ...detected, color: drawing.stroke.color, size: drawing.stroke.size, tool: drawing.stroke.tool },
       };
       redrawLive();
@@ -1279,7 +1348,7 @@
       panState = null;
       pinchState = {
         startDist: Math.hypot(tPtrs[1].x - tPtrs[0].x, tPtrs[1].y - tPtrs[0].y) || 1,
-        startZoom: Number($('noteZoomInput')?.value) || 100,
+        startZoom: bridge()?.getNotePageZoom?.() || 100,
         startTime: now,
         moved: 0,
         lastMidX: (tPtrs[0].x + tPtrs[1].x) / 2,
@@ -1304,8 +1373,7 @@
     const pt = toInkCoords(e);
 
     if (selection.box && pt.x >= selection.box.minX && pt.x <= selection.box.maxX && pt.y >= selection.box.minY && pt.y <= selection.box.maxY) {
-      pushUndoSnapshot(note);
-      lassoDrag = { pointerId: e.pointerId, startX: pt.x, startY: pt.y, lastX: pt.x, lastY: pt.y };
+      lassoDrag = { pointerId: e.pointerId, moved: false, startX: pt.x, startY: pt.y, lastX: pt.x, lastY: pt.y };
       return;
     }
     if (selection.box) clearSelection();
@@ -1332,7 +1400,7 @@
     if (curTool === 'eraser') {
       pushUndoSnapshot(note);
       drawing = { kind: 'erase', pointerId: e.pointerId, modified: eraseAt(ink, pt.x, pt.y, Math.max(12, curSize * 2.5)) };
-      if (drawing.modified) redrawMain();
+      if (drawing.modified) paintStrokes();
       return;
     }
 
@@ -1379,7 +1447,7 @@
       const dist = Math.hypot(tPtrs[1].x - tPtrs[0].x, tPtrs[1].y - tPtrs[0].y) || 1;
       const midX = (tPtrs[0].x + tPtrs[1].x) / 2, midY = (tPtrs[0].y + tPtrs[1].y) / 2;
       pinchState.moved += Math.abs(dist - pinchState.startDist) + Math.hypot(midX - pinchState.lastMidX, midY - pinchState.lastMidY);
-      bridge()?.setNotePageZoom?.(clamp(Math.round(pinchState.startZoom * (dist / pinchState.startDist)), 40, 220), false);
+      bridge()?.setNotePageZoom?.(pinchState.startZoom * (dist / pinchState.startDist), false, { x: midX, y: midY });
       if (vp) {
         vp.scrollLeft -= midX - pinchState.lastMidX;
         vp.scrollTop -= midY - pinchState.lastMidY;
@@ -1408,6 +1476,7 @@
       if (lassoDrag.pointerId !== e.pointerId) return;
       const dx = pt.x - lassoDrag.lastX, dy = pt.y - lassoDrag.lastY;
       if (Math.hypot(dx, dy) >= 1) {
+        if (!lassoDrag.moved) { lassoDrag.moved = true; pushUndoSnapshot(activeNote()); }
         applyLassoAction(ink, selection, 'move', { dx, dy });
         lassoDrag.lastX = pt.x;
         lassoDrag.lastY = pt.y;
@@ -1437,18 +1506,19 @@
     if (drawing.kind === 'erase') {
       if (eraseAt(ink, pt.x, pt.y, Math.max(12, curSize * 2.5))) {
         drawing.modified = true;
-        redrawMain();
+        paintStrokes();
       }
       return;
     }
 
     if (drawing.kind === 'shape') {
-      if (drawing.snapped && (drawing.shape.shape === 'line' || drawing.shape.shape === 'arrow')) {
-        const [sx1, sy1, sx2, sy2] = snapAxisLine(drawing.shape.x1, drawing.shape.y1, pt.x, pt.y);
-        drawing.shape.x1 = sx1; drawing.shape.y1 = sy1; drawing.shape.x2 = sx2; drawing.shape.y2 = sy2;
-      } else if (drawing.snapped && (drawing.shape.shape === 'rect' || drawing.shape.shape === 'ellipse')) {
-        drawing.shape.x2 = pt.x; drawing.shape.y2 = pt.y;
-      } else if (!drawing.snapped) {
+      if (drawing.snapped) {
+        // Đã nắn: chỉ đường thẳng được kéo tiếp đầu mút (và phải dịch hẳn tay). Hình kín / mũi tên giữ nguyên –
+        // lúc này bút đang ở gần điểm bắt đầu, lấy làm góc đối diện thì hình co rúm lại khi tay rung nhẹ.
+        if (drawing.shape.shape !== 'line' || Math.hypot(pt.x - drawing.fromX, pt.y - drawing.fromY) < 10) return;
+        const [, , sx2, sy2] = snapAxisLine(drawing.shape.x1, drawing.shape.y1, pt.x, pt.y);
+        drawing.shape.x2 = sx2; drawing.shape.y2 = sy2;
+      } else {
         drawing.shape.x2 = pt.x; drawing.shape.y2 = pt.y;
       }
       redrawLive();
@@ -1489,14 +1559,14 @@
       if (touchPointers().length === 0) {
         if (Date.now() - pinchState.startTime < 260 && pinchState.moved < 24) {
           if (undo() && typeof showToast === 'function') showToast('↩ Hoàn tác (chạm 2 ngón)', 'info');
-        }
+        } else bridge()?.setNotePageZoom?.(bridge().getNotePageZoom?.(), true); // nhớ mức phóng (trước đây mở ghi chú khác là mất)
         pinchState = null;
       }
       return;
     }
 
     if (panState && panState.id === e.pointerId) { panState = null; return; }
-    if (lassoDrag && lassoDrag.pointerId === e.pointerId) { lassoDrag = null; scheduleSave(); return; }
+    if (lassoDrag && lassoDrag.pointerId === e.pointerId) { if (lassoDrag.moved) scheduleSave(); lassoDrag = null; return; }
 
     const note = activeNote();
     const ink = curInk();
@@ -1739,8 +1809,7 @@
     ctx.restore();
   }
 
-  function drawExportRichContent(ctx, sheet, logH, darkPaper) {
-    const nc = $('noteContent');
+  function drawExportRichContent(ctx, sheet, logH, darkPaper, nc = $('noteContent')) {
     if (!nc || !sheet || typeof sheet.getBoundingClientRect !== 'function') return;
     const sheetRect = sheet.getBoundingClientRect();
     if (!sheetRect || !sheetRect.width || !sheetRect.height) return;
@@ -1748,6 +1817,58 @@
     const sy = sheetRect.height / (logH || 1);
     const toLogX = px => (px - sheetRect.left) / sx;
     const toLogY = py => (py - sheetRect.top) / sy;
+
+    // 0. Nền tô sáng, khung bảng, khối mã, ô tích (trước đây ảnh xuất ra bảng không có đường kẻ, checklist mất ô tích)
+    nc.querySelectorAll('td, th, pre, blockquote, hr, input[type="checkbox"], span, mark, font').forEach(el => {
+      if (el.closest('.katex')) return;
+      const cs = window.getComputedStyle(el);
+      const inline = /^(SPAN|MARK|FONT)$/.test(el.tagName);
+      const bg = cs.backgroundColor;
+      const hasBg = bg && bg !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(bg);
+      if (inline && !hasBg) return;
+      for (const r of (inline ? el.getClientRects() : [el.getBoundingClientRect()])) {
+        if (!r.width) continue;
+        const x = toLogX(r.left), y = toLogY(r.top), rw = r.width / sx, rh = r.height / sy;
+        ctx.save();
+        if (el.tagName === 'INPUT') {
+          ctx.lineWidth = 1.6; ctx.strokeStyle = '#64748b'; ctx.strokeRect(x, y, rw, rh);
+          if (el.checked) {
+            ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2.6; ctx.beginPath();
+            ctx.moveTo(x + rw * 0.2, y + rh * 0.55); ctx.lineTo(x + rw * 0.43, y + rh * 0.78); ctx.lineTo(x + rw * 0.82, y + rh * 0.24); ctx.stroke();
+          }
+        } else if (el.tagName === 'HR') {
+          ctx.fillStyle = 'rgba(128,128,128,0.5)'; ctx.fillRect(x, y, rw, 1.2);
+        } else {
+          if (hasBg) { ctx.fillStyle = bg; ctx.fillRect(x, y, rw, rh); }
+          if (/^T[DH]$/.test(el.tagName)) { ctx.strokeStyle = 'rgba(128,128,128,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(x, y, rw, rh); }
+          if (el.tagName === 'BLOCKQUOTE') { ctx.fillStyle = cs.borderLeftColor; ctx.fillRect(x, y, 4, rh); }
+        }
+        ctx.restore();
+      }
+    });
+
+    // Dấu đầu dòng / số thứ tự của danh sách (trình duyệt tự vẽ, không nằm trong nội dung chữ)
+    nc.querySelectorAll('li').forEach(li => {
+      const cs = window.getComputedStyle(li);
+      if (cs.listStyleType === 'none' || cs.display !== 'list-item') return;
+      const rg = document.createRange();
+      rg.selectNodeContents(li);
+      const r = rg.getClientRects()[0] || li.getBoundingClientRect();
+      const fs = (parseFloat(cs.fontSize) || 16) / (sheetMetrics().scale || 1);
+      const x = toLogX(r.left), midY = toLogY(r.top + r.height / 2);
+      const list = li.parentElement;
+      ctx.save();
+      ctx.fillStyle = cs.color;
+      if (list?.tagName === 'OL') {
+        const items = [...list.children].filter(el => el.tagName === 'LI');
+        ctx.font = `${cs.fontWeight} ${round1(fs)}px ${cs.fontFamily}`;
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.fillText(`${(list.start || 1) + items.indexOf(li)}.`, x - fs * 0.4, midY);
+      } else {
+        ctx.beginPath(); ctx.arc(x - fs * 0.75, midY, fs * 0.17, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    });
 
     // 1. Chèn ảnh từ #noteContent theo vị trí thực tế trên trang
     nc.querySelectorAll('img').forEach(img => {
@@ -1774,9 +1895,8 @@
       const fontSz = parseFloat(cs?.fontSize) || 16;
       const fontWeight = cs?.fontWeight || '500';
       const fontFam = cs?.fontFamily || '"Plus Jakarta Sans", Inter, sans-serif';
-      const noteZoom = Number(document.getElementById('noteZoomInput')?.value) || 100;
-      const effScale = (sx / (noteZoom / 100)) || 1;
-      ctx.font = `${fontWeight} ${round1(fontSz / effScale)}px ${fontFam}`;
+      const effScale = sheetMetrics().scale || 1; // cỡ chữ theo px của tờ giấy, không phụ thuộc mức thu phóng
+      ctx.font = `${cs?.fontStyle === 'italic' ? 'italic ' : ''}${fontWeight} ${round1(fontSz / effScale)}px ${fontFam}`;
       ctx.fillStyle = cs?.color || (darkPaper ? '#f3f5fb' : '#111827');
 
       const words = node.data.split(/(\s+)/);
@@ -1831,7 +1951,8 @@
     if (!note || !ink) return;
     const { sheet, w, h, scale, logH } = sheetMetrics();
     const c = document.createElement('canvas');
-    const outScale = 1.5;
+    // Ghi chú rất dài: giảm độ nét thay vì vượt giới hạn canvas của trình duyệt (vượt là ra ảnh trống)
+    const outScale = Math.min(1.5, 32000 / h, Math.sqrt(120e6 / (w * h)));
     c.width = Math.round(w * outScale);
     c.height = Math.round(h * outScale);
     const ctx = c.getContext('2d');
@@ -1844,15 +1965,13 @@
     drawExportPaperPattern(ctx, note, INK_W, logH, scale);
     drawExportRichContent(ctx, sheet, logH, darkPaper);
 
-    (ink.strokes || []).forEach(s => { if (s.tool === 'highlighter') drawStrokePath(ctx, s, darkPaper); });
-    (ink.strokes || []).forEach(s => { if (s.tool !== 'highlighter' && s.kind !== 'tape') drawStrokePath(ctx, s, darkPaper); });
-    (ink.texts || []).forEach(t => {
-      ctx.fillStyle = t.color || (darkPaper ? '#f3f5fb' : '#111827');
-      const sz = t.size || 20;
-      ctx.font = `600 ${sz}px "Plus Jakarta Sans", Inter, sans-serif`;
-      ctx.textBaseline = 'top';
-      String(t.text || '').split('\n').forEach((line, idx) => ctx.fillText(line, t.x, t.y + idx * sz * 1.32));
-    });
+    if (inkVisible) {
+      ink.strokes.forEach(s => { if (s.tool === 'highlighter') drawStrokePath(ctx, s, darkPaper); });
+      ink.strokes.forEach(s => { if (s.tool !== 'highlighter' && s.kind !== 'tape') drawStrokePath(ctx, s, darkPaper); });
+    }
+    // Ô chữ: vẽ theo đúng dòng đang hiển thị (trước đây chữ không xuống dòng theo bề ngang ô và nhỏ hơn thật ~18%)
+    const textLayer = $('inkTextOverlay');
+    if (inkVisible && textLayer) drawExportRichContent(ctx, sheet, logH, darkPaper, textLayer);
     const a = document.createElement('a');
     a.href = c.toDataURL('image/png');
     a.download = `${(note.title || 'memoflash').replace(/[^a-z0-9_\-\u00C0-\u024F ]+/gi, '_')}.png`;
@@ -1861,7 +1980,7 @@
   }
 
   // ── Chuyển chế độ Văn bản ↔ Viết tay trên cùng 1 tờ giấy ────────
-  function setMode(mode) {
+  function setMode(mode, remember = true) {
     curMode = mode === 'ink' ? 'ink' : 'text';
     if (curMode === 'text') resumeInkDrawing();
 
@@ -1871,10 +1990,13 @@
     $('noteModeInkBtn')?.classList.toggle('active', curMode === 'ink');
 
     const note = activeNote();
-    if (note && note.defaultMode !== curMode) {
+    // Chỉ nhớ khi người dùng tự bấm chuyển. KHÔNG đổi updatedAt: trước đây chỉ mở ra xem là ghi chú bị tính "vừa sửa"
+    // → nhảy lên đầu danh sách, và khi đồng bộ bản cũ trên máy này đè mất bản mới hơn ở máy kia.
+    if (remember && note && note.defaultMode !== curMode) {
       note.defaultMode = curMode;
-      scheduleSave();
+      saveDB?.();
     }
+    bridge()?.setNotePageZoom?.(bridge().getNotePageZoom?.(), false);
 
     redrawAll();
     bridge()?.schedulePaginate?.(0);
@@ -1894,7 +2016,7 @@
     const hasText = Boolean(b?.getNoteFullText?.(note).trim() || note.content?.includes('<img'));
     const hasInk = (note.ink?.strokes?.length || 0) > 0 || (note.ink?.texts?.length || 0) > 0;
     const preferInk = note.defaultMode === 'ink' || (hasInk && !hasText);
-    setMode(preferInk ? 'ink' : 'text');
+    setMode(preferInk ? 'ink' : 'text', false);
     setTimeout(redrawAll, 60);
   }
 
@@ -2186,6 +2308,7 @@
     setMode,
     getMode: () => curMode,
     getInkBottomPx,
+    paintInkRange,
     syncCanvasSize,
     snapYToPaperLine,
     createFreeTextBox,

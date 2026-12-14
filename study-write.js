@@ -971,6 +971,9 @@
       } else if (state.recognizedStrokeCount !== state.strokes.length) {
         await runRecognition();
       }
+      // Trong lúc chờ nhận diện, người học có thể đã sang thẻ khác / đã xem đáp án / đã thoát
+      if (typeof studyState !== 'undefined' && studyState.queue
+          && (studyState.queue[studyState.currentIndex] !== card || studyState.isAnswerShown)) return;
     }
 
     const targetAnswer = getTargetAnswer(card);
