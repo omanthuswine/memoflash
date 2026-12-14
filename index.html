@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;1,400&family=Merriweather:ital,wght@0,400;0,700;1,300&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="style.css?v=13" />
-  <link rel="stylesheet" href="focus.css?v=13" />
-  <link rel="stylesheet" href="money.css?v=13" />
-  <link rel="stylesheet" href="enhancements.css?v=13" />
-  <link rel="stylesheet" href="notes-pro.css?v=13" />
+  <link rel="stylesheet" href="style.css?v=14" />
+  <link rel="stylesheet" href="focus.css?v=14" />
+  <link rel="stylesheet" href="money.css?v=14" />
+  <link rel="stylesheet" href="enhancements.css?v=14" />
+  <link rel="stylesheet" href="notes-pro.css?v=14" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
 </head>
 <body>
@@ -1408,6 +1408,11 @@
           <input type="url" class="form-input" id="gdriveWebUrlInput" placeholder="Link web GitHub Pages (vd: https://ten-ban.github.io/memoflash)" autocomplete="off" />
           <button type="button" class="btn btn-ghost btn-sm" id="gdriveShareLinkBtn">📱 Copy link mở trên Tablet</button>
         </div>
+        <div class="gdrive-row hidden" id="syncBackupRow">
+          <label class="gdrive-info" for="syncBackupSelect">🛟 Sao lưu tự động trước mỗi lần nhận dữ liệu:</label>
+          <select class="form-input" id="syncBackupSelect"></select>
+          <button type="button" class="btn btn-ghost btn-sm" id="syncBackupRestoreBtn">Khôi phục</button>
+        </div>
         <div class="gdrive-pwa-row hidden" id="pwaInstallRow">
           <span>📲 Cài MemoFlash ra màn hình chính để học toàn màn hình (cả khi mất mạng):</span>
           <button type="button" class="btn btn-primary btn-sm" id="pwaInstallBtn">📲 Cài thành App</button>
@@ -1920,14 +1925,15 @@
 
 <div class="toast-container" id="toastContainer"></div>
 <script src="vendor/katex/katex.min.js"></script>
-<script src="app.js?v=13"></script>
-<script src="study-write.js?v=13"></script>
-<script src="notes-organizer.js?v=13"></script>
-<script src="notes-ink.js?v=13"></script>
-<script src="focus.js?v=13"></script>
-<script src="focus-plan.js?v=13"></script>
-<script src="money.js?v=13"></script>
-<script src="enhancements.js?v=13"></script>
-<script src="gdrive-sync.js?v=13"></script>
+<script src="app.js?v=14"></script>
+<script src="study-write.js?v=14"></script>
+<script src="notes-organizer.js?v=14"></script>
+<script src="notes-ink.js?v=14"></script>
+<script src="focus.js?v=14"></script>
+<script src="focus-plan.js?v=14"></script>
+<script src="money.js?v=14"></script>
+<script src="enhancements.js?v=14"></script>
+<script src="sync-merge.js?v=14"></script>
+<script src="gdrive-sync.js?v=14"></script>
 </body>
 </html>

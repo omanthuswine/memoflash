@@ -1769,6 +1769,24 @@
     bridge()?.renderNotesList?.();
   }
 
+  // ── Đồng bộ Drive vừa thay nét viết của ghi chú ─────────────────
+  // Hộp chữ đang gõ giữ tham chiếu tới dữ liệu cũ → rời hộp chữ (chữ vừa gõ được lưu) trước khi gộp
+  function releaseTextBox() {
+    const el = document.activeElement;
+    if (!el?.closest?.('.ink-text-box')) return false;
+    el.blur();
+    return true;
+  }
+  function onInkReplaced(noteId, inkChanged) {
+    // Các bước hoàn tác chụp cả trang trước khi gộp → bấm Hoàn tác sẽ làm mất nét vừa nhận về
+    if (inkChanged) historyMap.delete(noteId);
+    if (activeNote()?.id !== noteId) return;
+    clearSelection();
+    syncCanvasSize();
+    renderTextBoxes();
+    redrawAll();
+  }
+
   function scheduleSave() {
     const n = activeNote();
     dirtyNoteId = n?.id || activeNoteId || '';
@@ -2461,6 +2479,9 @@
     shouldRejectTouch,
     extendInkSpace,
     flushInkSave,
+    isDrawing: () => Boolean(drawing),
+    releaseTextBox,
+    onInkReplaced,
     setTool: t => { resumeInkDrawing(); curTool = t; renderPaletteAndSizes(); updateToolbarButtons(); },
     setEraserMode: m => { eraserMode = m; updateToolbarButtons(); },
   };

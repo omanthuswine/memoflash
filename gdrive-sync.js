@@ -2,6 +2,9 @@
    GOOGLE DRIVE SYNC & PWA (gdrive-sync.js)
    • Đồng bộ 2 chiều dữ liệu (memoflash_data.json) + ảnh ghi chú (img_<id>)
      vào thư mục ẩn appDataFolder của Google Drive cá nhân.
+   • Hai máy cùng sửa → gộp từng ghi chú/từng thẻ (sync-merge.js), không ghi đè cả bộ dữ liệu.
+   • Mỗi bản trên Drive có mã (_sync.rev) và danh sách mã tổ tiên (_sync.history) → biết hai bản tách ra từ đâu.
+   • Trước khi nhận thay đổi từ Drive, bản trên máy này được sao lưu lại (khôi phục trong Cài đặt).
    • Hoạt động với mọi trình duyệt (PC localhost + GitHub Pages trên Android).
    • Đăng ký Service Worker (PWA) khi chạy HTTPS để cài thành app & học offline.
    ================================================================ */
@@ -18,11 +21,13 @@
   const DRIVE_API = 'https://www.googleapis.com/drive/v3';
   const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
   const DATA_FILENAME = 'memoflash_data.json';
-  const CONFLICT_BACKUP_NAME = 'memoflash_conflict_backup.json';
+  const REC_KEY = 'memoflash_sync';       // IndexedDB: các bản gốc chung gần đây
+  const BACKUP_KEY = 'memoflash_backups'; // IndexedDB: bản sao lưu trước mỗi lần nhận dữ liệu
+  const HISTORY_MAX = 60;
   const DEFAULT_WEB_URL = 'https://omanthuswine.github.io/memoflash/';
   const DEFAULT_CLIENT_ID = '571742695494-esimpffld3k7t0j1510bj8sieqqr0rgb.apps.googleusercontent.com';
 
-  let statusState = 'idle'; // idle | ok | syncing | expired | conflict | offline | error
+  let statusState = 'idle'; // idle | ok | syncing | expired | offline | error
   let statusDetail = '';
   let syncInProgress = false;
   let syncQueued = false;
@@ -194,13 +199,10 @@
     } while (pageToken);
 
     let dataFile = null;
-    let conflictBackupId = '';
     const nextImgMap = new Map();
     for (const f of files) {
       if (f.name === DATA_FILENAME) {
         if (!dataFile || String(f.modifiedTime) > String(dataFile.modifiedTime)) dataFile = f;
-      } else if (f.name === CONFLICT_BACKUP_NAME) {
-        conflictBackupId = f.id;
       } else if (f.name && f.name.startsWith('img_')) {
         const id = f.name.slice(4);
         if (/^[a-f0-9]{32}$/.test(id)) nextImgMap.set(id, f.id);
@@ -208,7 +210,7 @@
     }
     dataFileId = dataFile?.id || '';
     imageFileMap = nextImgMap;
-    return { dataFile, conflictBackupId, imageMap: nextImgMap };
+    return dataFile;
   }
 
   async function uploadMultipart(existingId, name, mimeType, bodyBlob) {
@@ -313,10 +315,18 @@
     return uploaded;
   }
 
-  async function downloadRemoteDB(fileId) {
+  async function downloadRemoteText(fileId) {
     const res = await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(fileId)}?alt=media`);
     if (!res.ok) throw new Error(`Drive download HTTP ${res.status}`);
-    const text = await res.text();
+    return res.text();
+  }
+
+  async function remoteModifiedTime(fileId) {
+    const res = await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(fileId)}?fields=modifiedTime`);
+    return res.ok ? (await res.json()).modifiedTime || '' : '';
+  }
+
+  function parseDB(text) {
     const parsed = JSON.parse(text);
     if (!parsed || !Array.isArray(parsed.decks) || !Array.isArray(parsed.cards)) {
       throw new Error('Dữ liệu trên Google Drive không hợp lệ');
@@ -324,14 +334,208 @@
     return parsed;
   }
 
-  async function pushLocalDB(dbObj, existingId) {
+  // ── Phả hệ các bản dữ liệu ───────────────────────────────────────
+  const uniq = list => [...new Set(list.filter(Boolean))];
+  // Bản app cũ giữ nguyên _sync nhưng đổi _lastSaved → khi đó mã không còn đúng với nội dung, dùng giờ lưu làm mã
+  const revOf = d => (d._sync?.rev && d._sync.ts === d._lastSaved ? d._sync.rev : `ts${Number(d._lastSaved) || 0}`);
+  const lineageOf = d => uniq([revOf(d), ...(d._sync?.history || [])]);
+  function localLineage(d) {
+    const last = getLastSynced(); // mốc do bản app cũ để lại
+    return uniq([last > (Number(d._sync?.ts) || 0) ? `ts${last}` : '', ...(d._sync?.history || [])]);
+  }
+
+  async function loadRec() {
+    const rec = await bridge().loadRecord(REC_KEY);
+    return rec && Array.isArray(rec.bases) ? rec : { bases: [] };
+  }
+  const saveRec = rec => bridge().saveRecord(REC_KEY, rec);
+  function addBase(rec, rev, blob) {
+    rec.bases = [{ rev, blob }, ...rec.bases.filter(x => x.rev !== rev)].slice(0, 3);
+  }
+
+  // Bản gốc chung của máy này và Drive. null = không biết → gộp kiểu "giữ tất cả"
+  async function findBase(rec, dbObj, remote) {
+    const localTs = Number(dbObj._lastSaved) || 0;
+    // Lần đầu sau khi nâng cấp và máy này chưa sửa gì từ lần đồng bộ trước → chính nó là bản gốc
+    if (!dbObj._sync && localTs && localTs === getLastSynced() && (Number(remote._lastSaved) || 0) >= localTs) {
+      return JSON.parse(JSON.stringify(dbObj));
+    }
+    const theirs = new Set(lineageOf(remote));
+    const common = localLineage(dbObj).find(rev => theirs.has(rev));
+    if (!common) return null;
+    if (common === revOf(remote)) return remote;
+    const stored = rec.bases.find(x => x.rev === common);
+    if (!stored) return null;
+    try { return bridge().migrateDB(JSON.parse(await stored.blob.text())); } catch { return null; }
+  }
+
+  // ── Sao lưu trước khi nhận dữ liệu ───────────────────────────────
+  async function loadBackups() {
+    const list = await bridge()?.loadRecord(BACKUP_KEY);
+    return Array.isArray(list) ? list : [];
+  }
+  async function addBackup(json, counts) {
+    const now = Date.now();
+    const day = ts => new Date(ts).toDateString();
+    const list = [{ ts: now, ...counts, blob: new Blob([json], { type: 'application/json' }) }, ...await loadBackups()];
+    // Giữ 3 bản mới nhất + bản đầu tiên của mỗi ngày trong 7 ngày
+    const keep = list.filter((x, i) => i < 3
+      || (now - x.ts < 7 * 864e5 && !list.slice(i + 1).some(y => day(y.ts) === day(x.ts))));
+    if (!await bridge().saveRecord(BACKUP_KEY, keep)) console.warn('Không lưu được bản sao lưu trước khi đồng bộ');
+    renderBackups();
+  }
+
+  async function renderBackups() {
+    const row = $('syncBackupRow'), sel = $('syncBackupSelect');
+    if (!row || !sel) return;
+    const list = await loadBackups();
+    row.classList.toggle('hidden', !list.length);
+    sel.replaceChildren(...list.map(x => {
+      const when = new Date(x.ts).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      return new Option(`${when} · ${x.notes} ghi chú · ${x.cards} thẻ`, String(x.ts));
+    }));
+  }
+
+  async function restoreBackup() {
+    const b = bridge();
+    const pick = (await loadBackups()).find(x => String(x.ts) === $('syncBackupSelect')?.value);
+    if (!b || !pick) return;
+    const ok = await showConfirm('Khôi phục bản sao lưu',
+      `Dữ liệu hiện tại sẽ được thay bằng bản lúc ${new Date(pick.ts).toLocaleString('vi-VN')} (${pick.notes} ghi chú, ${pick.cards} thẻ), máy kia cũng nhận theo khi đồng bộ. Bản hiện tại được sao lưu lại trước khi thay.`);
+    if (!ok) return;
+    let data;
+    try { data = parseDB(await pick.blob.text()); } catch { showToast('❌ Không đọc được bản sao lưu này', 'error'); return; }
+    b.flushEditsForSync();
+    const cur = b.getDB();
+    await addBackup(JSON.stringify(cur), { notes: cur.notes.length, cards: cur.cards.length });
+    b.restoreDB(data);
+  }
+
+  // ── Đẩy / nhận dữ liệu ───────────────────────────────────────────
+  async function pushLocalDB(b, rec, fileId) {
+    clearTimeout(pushTimer);
+    const dbObj = b.getDB();
     if (!dbObj._lastSaved) dbObj._lastSaved = Date.now();
-    const blob = new Blob([JSON.stringify(dbObj)], { type: 'application/json' });
-    const uploaded = await uploadMultipart(existingId || dataFileId, DATA_FILENAME, 'application/json', blob);
+    const ts = Number(dbObj._lastSaved);
+    const rev = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const sync = { rev, ts, history: uniq([rev, ...localLineage(dbObj)]).slice(0, HISTORY_MAX) };
+    const blob = new Blob([JSON.stringify({ ...dbObj, _sync: sync })], { type: 'application/json' });
+    // Mạng rớt ngay sau khi Drive đã nhận: lần sau thấy mã này trên Drive là biết bản của chính mình
+    rec.pending = rev;
+    await saveRec(rec);
+    const uploaded = await uploadMultipart(fileId, DATA_FILENAME, 'application/json', blob);
     if (uploaded?.id) dataFileId = uploaded.id;
+    // Trong lúc tải lên người dùng có thể đã sửa tiếp: _lastSaved khác localTs → lần sau đẩy tiếp phần đó
+    dbObj._sync = sync;
+    addBase(rec, rev, blob);
+    Object.assign(rec, { fileId: uploaded?.id || fileId, modifiedTime: uploaded?.modifiedTime || '', localTs: ts, pending: '' });
+    await saveRec(rec);
+    await b.persistDB();
+    setLastSynced(ts);
     await syncMissingImages(dbObj);
-    setLastSynced(dbObj._lastSaved);
-    return Number(dbObj._lastSaved);
+  }
+
+  /** Một vòng đồng bộ. Trả về { pushed, received, copies } hoặc null nếu phải hẹn lại */
+  async function syncOnce(b) {
+    const { merge, same } = window.memoSyncMerge;
+    let received = false;
+    const copies = [];
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const dataFile = await listAppDataFiles();
+      const rec = await loadRec();
+      const dbObj = b.getDB();
+
+      if (!dataFile) {
+        if (!b.hasAnyData(dbObj)) return { empty: true, copies };
+        b.flushEditsForSync();
+        await pushLocalDB(b, rec, '');
+        return { pushed: true, received, copies };
+      }
+
+      const unchangedRemote = Boolean(rec.bases[0]) && rec.fileId === dataFile.id && rec.modifiedTime === dataFile.modifiedTime;
+      if (unchangedRemote && dbObj._sync?.rev === rec.bases[0].rev) {
+        // Trên Drive vẫn là bản máy này đã biết → không cần tải về
+        b.flushEditsForSync();
+        if (dbObj._lastSaved === rec.localTs) {
+          await syncMissingImages(dbObj);
+          return { received, copies };
+        }
+        await pushLocalDB(b, rec, dataFile.id);
+        return { pushed: true, received, copies };
+      }
+
+      const text = unchangedRemote ? await rec.bases[0].blob.text() : await downloadRemoteText(dataFile.id);
+      const remote = parseDB(text);
+      const remoteRev = revOf(remote);
+      const remoteTs = Number(remote._lastSaved) || 0;
+      const remoteLineage = lineageOf(remote);
+      b.migrateDB(remote);
+      if (rec.pending && rec.pending === remoteRev && dbObj._sync?.rev !== remoteRev) {
+        dbObj._sync = { rev: remoteRev, ts: remoteTs, history: uniq([...remoteLineage, ...localLineage(dbObj)]).slice(0, HISTORY_MAX) };
+      }
+      b.flushEditsForSync(); // để _lastSaved phản ánh đúng "máy này có sửa gì chưa"
+      const base = await findBase(rec, dbObj, remote);
+
+      // Đang đặt bút viết dở một nét → đợi nhấc bút
+      for (let i = 0; window.notesInkApi?.isDrawing?.(); i++) {
+        if (i > 100) return null;
+        await new Promise(r => setTimeout(r, 150));
+      }
+
+      // Từ đây tới khi áp dụng xong KHÔNG có await: chữ gõ trong lúc chờ mạng đều đã nằm trong db
+      const since = getLastSynced();
+      const combine = () => {
+        b.flushEditsForSync();
+        if (!b.hasAnyData(dbObj)) return { db: { ...remote }, copies: [] };
+        if (!b.hasAnyData(remote)) return { db: { ...dbObj }, copies: [] };
+        return merge(base, dbObj, remote, { since });
+      };
+      let res = combine();
+      const open = b.getOpenNote();
+      if (open && !res.db.notes.includes(open) && window.notesInkApi?.releaseTextBox?.()) res = combine();
+
+      const takeRemote = !same(res.db, dbObj), sendLocal = !same(res.db, remote);
+      const sync = { rev: remoteRev, ts: remoteTs, history: uniq([...remoteLineage, ...localLineage(dbObj)]).slice(0, HISTORY_MAX) };
+      let backup = '', counts = null, saved;
+      if (takeRemote) {
+        if (b.hasAnyData(dbObj)) {
+          backup = JSON.stringify(dbObj);
+          counts = { notes: dbObj.notes.length, cards: dbObj.cards.length };
+        }
+        saved = b.applyCloudDB(res.db, sync, sendLocal ? Math.max(Date.now(), remoteTs) : remoteTs);
+        received = true;
+        copies.push(...res.copies);
+      } else {
+        dbObj._sync = sync;
+        saved = b.persistDB();
+      }
+      const localTs = dbObj._lastSaved;
+      clearTimeout(pushTimer);
+
+      addBase(rec, remoteRev, new Blob([text], { type: 'application/json' }));
+      Object.assign(rec, { fileId: dataFile.id, modifiedTime: dataFile.modifiedTime, localTs: sendLocal ? 0 : localTs, pending: '' });
+      await saveRec(rec);
+      await saved;
+      if (backup) await addBackup(backup, counts);
+      setLastSynced(remoteTs);
+
+      if (!sendLocal) {
+        await syncMissingImages(dbObj);
+        if (dbObj._lastSaved !== localTs) schedulePush(); // vừa sửa tiếp trong lúc lưu
+        return { received, copies };
+      }
+      // Máy kia vừa đẩy bản khác lên trong lúc mình gộp → gộp lại với bản đó trước đã
+      if (await remoteModifiedTime(dataFile.id) !== dataFile.modifiedTime) continue;
+      await pushLocalDB(b, rec, dataFile.id);
+      return { pushed: true, received, copies };
+    }
+    return null;
+  }
+
+  // Nhiều tab cùng mở: chỉ một tab đồng bộ tại một thời điểm
+  function withSyncLock(fn) {
+    if (!navigator.locks?.request) return fn();
+    return navigator.locks.request('memoflash_gdrive_sync', { ifAvailable: true }, lock => (lock ? fn() : null));
   }
 
   async function syncNow(interactive = false) {
@@ -371,81 +575,28 @@
       const curTokenObj = readTokenObj();
       if (!curTokenObj?.email) await fetchUserEmail();
 
-      const { dataFile, conflictBackupId } = await listAppDataFiles();
-      const dbObj = b.getDB();
-      const localTs = Number(dbObj?._lastSaved) || 0;
-      const lastSynced = getLastSynced();
-
-      if (!dataFile) {
-        if (b.hasAnyData(dbObj)) {
-          await pushLocalDB(dbObj, '');
-          statusState = 'ok';
-          statusDetail = 'Đã tải dữ liệu lên Google Drive';
-          if (interactive && typeof showToast === 'function') showToast('☁️ Đã đẩy dữ liệu lên Google Drive!', 'success');
-        } else {
-          setLastSynced(Date.now());
-          statusState = 'ok';
-          statusDetail = 'Đã kết nối Google Drive (chưa có dữ liệu)';
-        }
+      const done = await withSyncLock(() => syncOnce(b));
+      if (!done) { // tab khác đang đồng bộ, hoặc đang viết liên tục
+        clearTimeout(pushTimer);
+        pushTimer = setTimeout(() => { syncNow(false); }, 4000);
+        statusState = 'ok';
+        statusDetail = 'Sẽ đồng bộ lại sau vài giây';
         renderUI();
-        return true;
+        return false;
       }
-
-      const remote = await downloadRemoteDB(dataFile.id);
-      const remoteTs = Number(remote?._lastSaved) || 0;
-      const localHas = b.hasAnyData(dbObj);
-      const remoteHas = b.hasAnyData(remote);
-
-      if ((!localHas && remoteHas) || (remoteTs > localTs && localTs <= lastSynced)) {
-        b.applyCloudDB(remote);
-        setLastSynced(remoteTs || Date.now());
-        statusState = 'ok';
-        statusDetail = 'Đã tải bản mới nhất từ Google Drive';
-        if (typeof showToast === 'function') showToast('☁️ Đã đồng bộ dữ liệu mới từ Google Drive!', 'success');
-      } else if (localTs > remoteTs && remoteTs <= lastSynced) {
-        await pushLocalDB(dbObj, dataFile.id);
-        statusState = 'ok';
-        statusDetail = 'Đã đẩy thay đổi lên Google Drive';
-        if (interactive && typeof showToast === 'function') showToast('☁️ Đã đồng bộ lên Google Drive!', 'success');
-      } else if (localTs === remoteTs) {
-        await syncMissingImages(dbObj);
-        setLastSynced(remoteTs || localTs || Date.now());
-        statusState = 'ok';
-        statusDetail = 'Đã đồng bộ';
-        if (interactive && typeof showToast === 'function') showToast('✅ Dữ liệu đã đồng bộ mới nhất', 'success');
-      } else {
-        // Cả 2 máy đều sửa kể từ lần đồng bộ gần nhất
-        if (!interactive) {
-          statusState = 'conflict';
-          statusDetail = 'Xung đột dữ liệu PC ↔ Tablet — bấm "Đồng bộ ngay" để chọn bản giữ lại';
-          if (typeof showToast === 'function') {
-            showToast('⚠️ Dữ liệu trên máy này và Google Drive đều có thay đổi mới. Vào Cài đặt → Đồng bộ ngay để chọn.', 'warning');
-          }
-          renderUI();
-          return false;
-        }
-        const remoteDate = remoteTs ? new Date(remoteTs).toLocaleString('vi-VN') : 'không rõ';
-        const localDate = localTs ? new Date(localTs).toLocaleString('vi-VN') : 'không rõ';
-        const keepLocal = typeof showConfirm === 'function'
-          ? await showConfirm(
-              'Chọn dữ liệu đồng bộ',
-              `Cả máy này (${localDate}) và Google Drive (${remoteDate}) đều có thay đổi mới.\n\n• Bấm "Xác nhận" để GIỮ bản trên máy này (bản Drive sẽ được sao lưu dự phòng).\n• Bấm "Hủy" để TẢI bản từ Google Drive về máy này.`
-            )
-          : localTs >= remoteTs;
-        if (keepLocal) {
-          const bakBlob = new Blob([JSON.stringify(remote)], { type: 'application/json' });
-          await uploadMultipart(conflictBackupId, CONFLICT_BACKUP_NAME, 'application/json', bakBlob).catch(() => {});
-          await pushLocalDB(dbObj, dataFile.id);
-          statusState = 'ok';
-          statusDetail = 'Đã giữ bản trên máy này và đồng bộ lên Drive';
-          if (typeof showToast === 'function') showToast('☁️ Đã giữ bản máy này và đẩy lên Google Drive!', 'success');
-        } else {
-          b.applyCloudDB(remote);
-          setLastSynced(remoteTs || Date.now());
-          statusState = 'ok';
-          statusDetail = 'Đã tải bản từ Google Drive về máy này';
-          if (typeof showToast === 'function') showToast('☁️ Đã cập nhật dữ liệu từ Google Drive!', 'success');
-        }
+      statusState = 'ok';
+      statusDetail = done.empty ? 'Đã kết nối Google Drive (chưa có dữ liệu)'
+        : done.received && done.pushed ? 'Đã gộp thay đổi của hai máy'
+        : done.received ? 'Đã nhận thay đổi từ Google Drive'
+        : done.pushed ? 'Đã đẩy thay đổi lên Google Drive'
+        : 'Đã đồng bộ';
+      if (done.copies.length) {
+        const names = done.copies.map(n => `"${n.title}"`).join(', ');
+        showToast(`⚠️ Có ghi chú bị sửa ở cả hai máy: đã giữ bản mới hơn, bản còn lại lưu thành ${names}`, 'warning');
+      } else if (done.received) {
+        showToast('☁️ Đã nhận thay đổi từ Google Drive!', 'success');
+      } else if (interactive) {
+        showToast(done.pushed ? '☁️ Đã đồng bộ lên Google Drive!' : '✅ Dữ liệu đã đồng bộ mới nhất', 'success');
       }
 
       lastAutoSyncAt = Date.now();
@@ -453,6 +604,7 @@
       return true;
     } catch (e) {
       if (e?.message !== 'AUTH_EXPIRED') {
+        console.warn('Đồng bộ Drive lỗi:', e);
         statusState = 'error';
         statusDetail = `Lỗi đồng bộ: ${e?.message || 'không rõ'}`;
         if (interactive && typeof showToast === 'function') {
@@ -544,12 +696,11 @@
     if (badge) {
       const cls = connected && statusState === 'ok' ? 'ok'
         : statusState === 'syncing' ? 'syncing'
-        : (statusState === 'conflict' || statusState === 'expired' || statusState === 'offline') ? 'warn'
+        : (statusState === 'expired' || statusState === 'offline') ? 'warn'
         : statusState === 'error' ? 'error'
         : 'idle';
       badge.className = `gdrive-status ${cls}`;
       badge.textContent = statusState === 'syncing' ? '🔄 Đang đồng bộ…'
-        : statusState === 'conflict' ? '⚠️ Cần chọn bản đồng bộ'
         : statusState === 'expired' ? '🔑 Cần đăng nhập lại'
         : statusState === 'offline' ? '📡 Ngoại tuyến'
         : statusState === 'error' ? '❌ Lỗi đồng bộ'
@@ -575,7 +726,7 @@
       connectBtn.textContent = statusState === 'expired' ? '🔑 Đăng nhập lại Google' : '🔑 Đăng nhập Google';
     }
     if (syncBtn) {
-      syncBtn.classList.toggle('hidden', !connected && statusState !== 'conflict');
+      syncBtn.classList.toggle('hidden', !connected);
       syncBtn.disabled = syncInProgress;
     }
     if (discBtn) discBtn.classList.toggle('hidden', !connected && lsGet(LS_CONNECTED) !== '1');
@@ -591,14 +742,13 @@
       pill.dataset.state = statusState;
       if (dot) {
         dot.style.background = statusState === 'syncing' ? 'var(--primary)'
-          : (statusState === 'conflict' || statusState === 'expired' || statusState === 'offline') ? 'var(--accent-orange)'
+          : (statusState === 'expired' || statusState === 'offline') ? 'var(--accent-orange)'
           : statusState === 'error' ? 'var(--danger)'
           : connected ? 'var(--accent-green)'
           : 'var(--text-3)';
       }
       if (text) {
         text.textContent = statusState === 'syncing' ? 'Đang đồng bộ…'
-          : statusState === 'conflict' ? 'Cần xử lý xung đột'
           : statusState === 'expired' ? 'Đăng nhập Drive lại'
           : statusState === 'offline' ? 'Ngoại tuyến'
           : connected ? 'Drive đã đồng bộ'
@@ -646,6 +796,7 @@
     $('gdriveConnectBtn')?.addEventListener('click', connect);
     $('gdriveSyncNowBtn')?.addEventListener('click', () => syncNow(true));
     $('gdriveDisconnectBtn')?.addEventListener('click', disconnect);
+    $('syncBackupRestoreBtn')?.addEventListener('click', restoreBackup);
     $('cloudSyncPill')?.addEventListener('click', () => {
       if (isConnected()) syncNow(true);
       else if (typeof navigateTo === 'function') navigateTo('settings');
@@ -681,6 +832,7 @@
     bindUI();
     registerServiceWorker();
     renderUI();
+    renderBackups();
 
     if (typeof window !== 'undefined') {
       window.addEventListener('beforeinstallprompt', e => {

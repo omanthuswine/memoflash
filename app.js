@@ -37,6 +37,8 @@ function replaceDB(next) {
 // Nhận dữ liệu mới hơn từ tab khác
 let lastSyncToastAt = 0;
 function applyIncomingDB(incoming) {
+  // Tab kia vừa đồng bộ xong với Drive, nội dung y như tab này → chỉ ghi nhớ mốc đồng bộ
+  if (incoming?._sync && incoming._lastSaved === db._lastSaved) db._sync = incoming._sync;
   if (!incoming || (incoming._lastSaved || 0) <= (db._lastSaved || 0)) return false;
   replaceDB(incoming);
   refreshCurrentView();
@@ -48,38 +50,61 @@ function applyIncomingDB(incoming) {
   return true;
 }
 
-// Nhận dữ liệu từ Google Drive (PC <-> Máy tính bảng)
-function applyCloudDB(incoming) {
-  if (!incoming || typeof incoming !== 'object') return false;
-  const savedTs = Number(incoming._lastSaved) || Date.now();
-  migrateDB(incoming);
-  incoming._lastSaved = savedTs;
-  replaceDB(incoming);
-
+// Ghi nguyên trạng db xuống mọi nơi lưu mà KHÔNG tính là một lần sửa mới (_lastSaved giữ nguyên)
+async function persistDB() {
   let json = '';
   try { json = JSON.stringify(db); } catch { return false; }
+  const ts = db._lastSaved, sync = db._sync;
   let localOk = false;
   if (json.length <= LOCAL_STORAGE_MAX_CHARS) {
     try { localStorage.setItem(DB_KEY, json); localOk = true; } catch {}
   }
   if (!localOk) { try { localStorage.removeItem(DB_KEY); } catch {} }
   const blob = new Blob([json], { type: 'application/json' });
-  saveToIDB(blob).then(idbOk => {
-    if (!localOk && idbOk && syncChannel) {
-      try { syncChannel.postMessage({ type: 'DB_UPDATED', tabId: TAB_ID, ts: savedTs }); } catch {}
-    }
-  });
   saveToServer(blob);
-
-  if (typeof updateGreeting === 'function') updateGreeting();
-  if (typeof updateStreak === 'function') updateStreak();
-  if (typeof updateStudyBadge === 'function') updateStudyBadge();
-  refreshCurrentView();
-  document.dispatchEvent(new CustomEvent('memoflash:focus-changed'));
-  return true;
+  const idbOk = await saveToIDB(blob);
+  if (!localOk && idbOk && syncChannel) {
+    try { syncChannel.postMessage({ type: 'DB_UPDATED', tabId: TAB_ID, ts, sync }); } catch {}
+  }
+  return localOk || idbOk;
 }
 
-function refreshCurrentView() {
+// Trước khi gộp: đưa hết những gì đang gõ/đang viết dở vào db, và chuẩn hóa db giống như khi vừa mở app
+function flushEditsForSync() {
+  if (currentView === 'notes' && activeNoteId && noteEditedSinceRender) { clearTimeout(noteAutoSaveTimer); saveActiveNote(); }
+  else window.notesInkApi?.flushInkSave?.();
+  migrateDB(db);
+}
+
+// Nhận kết quả đồng bộ Google Drive (đã gộp với dữ liệu trên máy này, xem sync-merge.js)
+function applyCloudDB(next, sync, savedTs) {
+  const openBefore = activeNoteId ? db.notes.find(n => n.id === activeNoteId) : null;
+  next._sync = sync;
+  next._lastSaved = Math.max(Number(savedTs) || 0, (Number(db._lastSaved) || 0) + 1);
+  replaceDB(migrateDB(next));
+
+  const openAfter = activeNoteId ? db.notes.find(n => n.id === activeNoteId) : null;
+  let editorChanged = !openAfter, inkChanged = false;
+  if (openBefore && openAfter && openBefore !== openAfter) {
+    const { eq } = window.memoSyncMerge;
+    inkChanged = !eq(openBefore.ink, openAfter.ink);
+    if (!inkChanged) openAfter.ink = openBefore.ink; // hộp chữ trên trang đang giữ đúng đối tượng này
+    editorChanged = ['title', 'content', 'folderId', 'paperTheme', 'paperPattern', 'pageWidth', 'fontFamily', 'fontSize']
+      .some(k => !eq(openBefore[k], openAfter[k]));
+  }
+
+  const saved = persistDB();
+  updateGreeting();
+  updateStreak();
+  refreshCurrentView(editorChanged);
+  // Nét viết của ghi chú đang mở vừa đổi (hoặc chữ đổi làm trang cao thấp khác đi) → vẽ lại
+  if (openAfter && (inkChanged || editorChanged)) window.notesInkApi?.onInkReplaced?.(openAfter.id, inkChanged);
+  document.dispatchEvent(new CustomEvent('memoflash:focus-changed'));
+  return saved;
+}
+
+// openNoteChanged: ghi chú đang mở có đổi không (không truyền = chưa biết → chỉ nạp lại khi không gõ dở)
+function refreshCurrentView(openNoteChanged) {
   try {
     if (currentView === 'home' && typeof renderHome === 'function') {
       renderHome();
@@ -105,7 +130,9 @@ function refreshCurrentView() {
         if (!updatedNote) {
           // Ghi chú đang mở đã bị xóa ở tab khác
           renderNoteEditor();
-        } else if (!isTyping) {
+        } else if (openNoteChanged === false) {
+          // Không đụng vào trang đang xem / con trỏ đang gõ
+        } else if (!isTyping || openNoteChanged) {
           if (titleInputEl) titleInputEl.value = updatedNote.title || '';
           if (noteContentEl) showNoteContent(noteContentEl, updatedNote.content);
           noteEditedSinceRender = false;
@@ -138,6 +165,7 @@ if (syncChannel) {
   syncChannel.onmessage = async e => {
     const msg = e.data;
     if (!msg || msg.type !== 'DB_UPDATED' || msg.tabId === TAB_ID) return;
+    if (msg.sync && msg.ts === db._lastSaved) db._sync = msg.sync;
     if ((msg.ts || 0) <= (db._lastSaved || 0)) return;
     try {
       const latest = await loadFromIDB();
@@ -308,13 +336,13 @@ function openIDB() {
   return idbPromise;
 }
 
-async function saveToIDB(data) {
+async function saveToIDB(data, key = DB_KEY) {
   try {
     const idb = await openIDB();
     if (!idb) return false;
     return await new Promise(resolve => {
       const tx = idb.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(data, DB_KEY);
+      tx.objectStore(IDB_STORE).put(data, key);
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => resolve(false);
       tx.onabort = () => resolve(false);
@@ -323,6 +351,18 @@ async function saveToIDB(data) {
     idbPromise = null;
     return false;
   }
+}
+
+async function loadIDBRecord(key) {
+  try {
+    const idb = await openIDB();
+    if (!idb) return null;
+    return await new Promise(resolve => {
+      const req = idb.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(key);
+      req.onsuccess = () => resolve(req.result ?? null);
+      req.onerror = () => resolve(null);
+    });
+  } catch { return null; }
 }
 
 async function loadFromIDB() {
@@ -696,7 +736,8 @@ function saveDB() {
     return;
   }
   // Ghi timestamp lưu cuối để so sánh freshness giữa các nguồn
-  db._lastSaved = Date.now();
+  // (luôn tăng: đồng hồ máy này chạy chậm hơn máy kia thì bản vừa sửa vẫn phải mới hơn bản vừa tải về)
+  db._lastSaved = Math.max(Date.now(), (Number(db._lastSaved) || 0) + 1);
   const ts = db._lastSaved;
 
   // Chỉ chuyển sang JSON 1 lần rồi dùng chung cho localStorage, IndexedDB và server
@@ -4487,13 +4528,18 @@ document.getElementById('importFile').addEventListener('change', async e => {
 // Thay toàn bộ dữ liệu (Nhập file / Xóa toàn bộ), cho 15 giây để hoàn tác
 function replaceWholeDB(next, message) {
   const before = JSON.stringify(db);
+  const swapIn = data => { // giữ mốc đồng bộ Drive hiện tại: thay dữ liệu là một lần sửa, không phải quay về mốc cũ
+    const sync = db._sync;
+    replaceDB(data);
+    if (sync) db._sync = sync; else delete db._sync;
+  };
   resetEditingState();
-  replaceDB(next);
+  swapIn(next);
   saveDB();
   navigateTo(currentView === 'study' ? 'home' : currentView);
   showUndoToast(message, () => {
     resetEditingState();
-    replaceDB(migrateDB(JSON.parse(before)));
+    swapIn(migrateDB(JSON.parse(before)));
     saveDB();
     navigateTo(currentView === 'study' ? 'home' : currentView);
   }, 15000);
@@ -8084,6 +8130,13 @@ async function startApp() {
     getDB: () => db,
     hasAnyData,
     applyCloudDB,
+    persistDB,
+    flushEditsForSync,
+    migrateDB,
+    loadRecord: loadIDBRecord,
+    saveRecord: (key, value) => saveToIDB(value, key),
+    restoreDB: data => replaceWholeDB(migrateDB(data), '🛟 Đã khôi phục bản sao lưu'),
+    getOpenNote: () => (currentView === 'notes' && activeNoteId ? db.notes.find(n => n.id === activeNoteId) : null),
     noteImageCache,
     idbGetImage,
     idbPutImages,
