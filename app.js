@@ -4532,16 +4532,22 @@ function deleteNote(noteId) {
 const noteTextCache = new WeakMap();
 function getNoteFullText(note) {
   const html = note?.content || '';
-  if (!html) return '';
+  const inkTxt = Array.isArray(note?.ink?.texts) ? note.ink.texts.map(t => t.text || '').join(' ').trim() : '';
   const hit = noteTextCache.get(note);
-  if (hit && hit.html === html) return hit.text;
-  const tpl = document.createElement('template');
-  tpl.innerHTML = html;
-  // Chữ ở các ô bảng / đoạn / tiêu đề liền kề không bị dính vào nhau khi tìm kiếm / xem trước
-  tpl.content.querySelectorAll('td, th, p, div, li, h1, h2, h3, h4, h5, h6, br').forEach(el => el.after(' '));
-  const text = tpl.content.textContent || '';
-  noteTextCache.set(note, { html, text });
-  return text;
+  let htmlText = '';
+  if (html) {
+    if (hit && hit.html === html) {
+      htmlText = hit.text;
+    } else {
+      const tpl = document.createElement('template');
+      tpl.innerHTML = html;
+      // Chữ ở các ô bảng / đoạn / tiêu đề liền kề không bị dính vào nhau khi tìm kiếm / xem trước
+      tpl.content.querySelectorAll('td, th, p, div, li, h1, h2, h3, h4, h5, h6, br').forEach(el => el.after(' '));
+      htmlText = tpl.content.textContent || '';
+      noteTextCache.set(note, { html, text: htmlText });
+    }
+  }
+  return inkTxt ? `${htmlText} ${inkTxt}`.trim() : htmlText;
 }
 
 function getNotePreviewText(note) {

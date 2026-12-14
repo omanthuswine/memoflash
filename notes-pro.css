@@ -190,6 +190,8 @@
     linear-gradient(90deg, transparent 74px, rgba(244, 63, 94, 0.28) 74px, rgba(244, 63, 94, 0.28) 76px, transparent 76px),
     repeating-linear-gradient(0deg, transparent, transparent 31px, rgba(148, 163, 184, 0.26) 31px, rgba(148, 163, 184, 0.26) 32px);
 }
+.note-paper-sheet.pattern-lined .note-content,
+.note-paper-sheet.pattern-cornell .note-content { line-height: 32px; }
 .note-paper-sheet.pattern-grid {
   background-image:
     linear-gradient(rgba(148, 163, 184, 0.22) 1px, transparent 1px),
@@ -228,12 +230,48 @@
 #inkLiveCanvas { z-index: 2; cursor: crosshair; }
 
 .ink-text-overlay { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-.ink-text-input {
-  position: absolute; pointer-events: auto; min-width: 140px; min-height: 36px;
-  padding: 4px 6px; border: 1.5px dashed var(--primary); border-radius: 6px;
-  background: rgba(255,255,255,0.88); font-family: 'Plus Jakarta Sans', Inter, sans-serif;
-  font-weight: 600; outline: none; resize: both;
+.ink-text-box {
+  position: absolute; pointer-events: auto; min-width: 110px;
+  border: 1px dashed transparent; border-radius: 7px;
+  transition: border-color .15s, background .15s;
 }
+.ink-text-box:hover, .ink-text-box:focus-within {
+  border-color: rgba(124,111,247,.55);
+  background: rgba(124,111,247,.04);
+}
+#noteEditor.ink-mode-active .note-ink-overlay:not(.passthrough):not(.text-tool-active) .ink-text-box {
+  pointer-events: none;
+}
+.ink-tb-bar {
+  position: absolute; left: 0; top: -28px; z-index: 8;
+  display: none; align-items: center; gap: 2px; padding: 2px 5px;
+  border-radius: 7px; background: var(--surface); border: 1px solid var(--border-hover);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.3); font-size: .72rem;
+}
+.ink-text-box:hover .ink-tb-bar, .ink-text-box:focus-within .ink-tb-bar { display: inline-flex; }
+.ink-tb-drag { cursor: grab; color: var(--text-3); padding: 0 4px; font-weight: 700; user-select: none; }
+.ink-tb-bar button {
+  border: none; background: transparent; color: var(--text-2);
+  padding: 2px 5px; border-radius: 4px; font: inherit; font-weight: 700; cursor: pointer;
+}
+.ink-tb-bar button:hover { background: var(--surface-2); color: var(--text); }
+.ink-tb-bar button.danger:hover { color: var(--danger); }
+.ink-tb-body {
+  outline: none; min-height: 28px; padding: 1px 6px;
+  font-family: 'Plus Jakarta Sans', Inter, sans-serif; font-weight: 500;
+  line-height: 1.5; white-space: pre-wrap; word-break: break-word; cursor: text;
+}
+.ink-tb-body:empty::before { content: attr(placeholder); color: var(--text-3); opacity: .65; }
+.note-paper-sheet.pattern-lined .ink-tb-body,
+.note-paper-sheet.pattern-cornell .ink-tb-body { line-height: 32px; min-height: 32px; }
+.note-paper-sheet.pattern-grid .ink-tb-body { line-height: 28px; min-height: 28px; }
+.note-paper-sheet.pattern-dot .ink-tb-body { line-height: 24px; min-height: 24px; }
+.ink-tb-resize {
+  position: absolute; top: 4px; right: -4px; bottom: 4px; width: 8px;
+  cursor: ew-resize; opacity: 0; border-radius: 4px; background: var(--primary);
+}
+.ink-text-box:hover .ink-tb-resize, .ink-text-box:focus-within .ink-tb-resize { opacity: .45; }
+#noteFreeTypeBtn.active { border-color: rgba(124,111,247,.45); color: var(--primary); }
 
 .ink-lasso-bar {
   position: absolute; z-index: 6;

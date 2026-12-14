@@ -17,6 +17,7 @@
   const PALM_KEY = 'memoflash_ink_palm';
   const SNAP_KEY = 'memoflash_ink_snap';
   const FAVS_KEY = 'memoflash_ink_favs';
+  const FREE_TYPE_KEY = 'memoflash_note_freetype';
 
   const DEFAULT_FAVS = [
     { tool: 'fountain', color: '#111827', size: 4 },
@@ -26,6 +27,7 @@
 
   let curMode = 'text'; // 'text' | 'ink'
   let inkVisible = true;
+  let freeType = (() => { try { return localStorage.getItem(FREE_TYPE_KEY) !== '0'; } catch { return true; } })();
   let typingPassthrough = false; // đang bấm "⌨️ Gõ vào trang" khi mở thanh viết tay
   let curTool = 'fountain'; // fountain | ballpoint | pencil | highlighter | eraser | shape | lasso | text | tape | laser
   let curColor = '#111827';
@@ -536,8 +538,8 @@
     });
     (ink.texts || []).forEach(t => {
       if (!sel.textIds.has(t.id)) return;
-      const w = Math.max(70, String(t.text || '').length * (t.size || 20) * 0.55);
-      expand(t.x, t.y); expand(t.x + w, t.y + (t.size || 20) * 1.4);
+      const w = clamp(t.w || 260, 80, INK_W);
+      expand(t.x, t.y); expand(t.x + w, t.y + (t.size || 16) * 2.2);
     });
     return minX < Infinity ? { minX: minX - 10, minY: minY - 10, maxX: maxX + 10, maxY: maxY + 10 } : null;
   }
@@ -860,19 +862,9 @@
     (ink.strokes || []).forEach(s => { if (s.tool !== 'highlighter' && s.kind !== 'tape') drawStrokePath(ctx, s, darkPaper); });
     (ink.strokes || []).forEach(s => { if (s.kind === 'tape') drawStrokePath(ctx, s, darkPaper); });
 
-    (ink.texts || []).forEach(t => {
-      if (t.id === editingTextId) return;
-      ctx.save();
-      ctx.fillStyle = t.color || (darkPaper ? '#f3f5fb' : '#111827');
-      const sz = t.size || 20;
-      ctx.font = `600 ${sz}px "Plus Jakarta Sans", Inter, sans-serif`;
-      ctx.textBaseline = 'top';
-      String(t.text || '').split('\n').forEach((line, idx) => {
-        ctx.fillText(line, t.x, t.y + idx * sz * 1.32);
-      });
-      ctx.restore();
-    });
+    // Bôi xóa toàn bộ chữ canvas ở layer vẽ tay — nay hiển thị qua #inkTextOverlay để gõ & chọn mượt như Word/OneNote
     ctx.restore();
+    renderTextBoxes();
   }
 
   function redrawLive() {
@@ -975,49 +967,242 @@
     }
   }
 
-  // ── Hộp chữ & Băng che ────────────────────────────────────────────
-  function openTextEditorAt(x, y, existing = null) {
-    const note = activeNote();
-    const ink = curInk();
-    const overlay = $('inkTextOverlay');
-    if (!note || !ink || !overlay) return;
-
+  // ── Hộp chữ tự do căn theo dòng kẻ (OneNote × GoodNotes) & Băng che ──
+  function snapYToPaperLine(rawY, note = activeNote()) {
     const { scale } = sheetMetrics();
-    editingTextId = existing ? existing.id : uidShort('t');
-    const item = existing || { id: editingTextId, x: round1(x), y: round1(y), text: '', color: curColor, size: Math.max(16, curSize * 3 + 10) };
-    if (!existing) {
-      pushUndoSnapshot(note);
-      ink.texts.push(item);
-    } else {
-      redrawMain();
+    const s = scale || 1;
+    const yPx = rawY * s;
+    const pat = note?.paperPattern || 'none';
+    let snappedPx = yPx;
+    if (pat === 'lined' || pat === 'cornell') snappedPx = Math.max(2, Math.floor(yPx / 32) * 32 + 2);
+    else if (pat === 'grid') snappedPx = Math.max(1, Math.floor(yPx / 28) * 28 + 1);
+    else if (pat === 'dot') snappedPx = Math.max(1, Math.floor(yPx / 24) * 24 + 1);
+    return round1(snappedPx / s);
+  }
+
+  function createFreeTextBox(rawX, rawY, note = activeNote(), focusNow = true) {
+    const ink = note ? ensureUnifiedInk(note) : null;
+    if (!note || !ink) return null;
+    const sy = snapYToPaperLine(rawY, note);
+    const sx = clamp(round1(rawX), 12, INK_W - 140);
+    const defaultSize = Number(note.fontSize) || 16;
+    const defaultColor = note.paperTheme === 'dark' ? '#f3f5fb' : (curTool === 'text' ? curColor : '#111827');
+    const item = {
+      id: uidShort('t'),
+      x: sx,
+      y: sy,
+      w: Math.min(360, INK_W - sx - 16),
+      text: '',
+      color: defaultColor,
+      size: defaultSize,
+    };
+    pushUndoSnapshot(note);
+    ink.texts.push(item);
+    renderTextBoxes(focusNow ? item.id : '');
+    return item;
+  }
+
+  function renderTextBoxes(focusId = '') {
+    const note = activeNote();
+    const ink = note ? ensureUnifiedInk(note) : null;
+    const overlay = $('inkTextOverlay');
+    if (!overlay || typeof overlay.replaceChildren !== 'function' || typeof document.createElement !== 'function') return;
+    if (!note || !ink || !inkVisible) {
+      overlay.replaceChildren();
+      return;
     }
 
-    overlay.innerHTML = '';
-    const box = document.createElement('textarea');
-    box.className = 'ink-text-input';
-    box.value = item.text || '';
-    box.placeholder = 'Nhập chữ rồi bấm ra ngoài…';
-    box.style.left = `${item.x * scale}px`;
-    box.style.top = `${item.y * scale}px`;
-    box.style.fontSize = `${item.size * scale}px`;
-    box.style.color = item.color || (note.paperTheme === 'dark' ? '#f3f5fb' : '#111827');
-    overlay.appendChild(box);
-    box.focus();
+    const activeTbId = document.activeElement?.closest?.('.ink-text-box')?.dataset?.tbId || '';
+    if (!focusId && activeTbId && overlay.querySelector(`.ink-text-box[data-tb-id="${activeTbId}"]`)) {
+      // Đang gõ dở trong 1 hộp chữ → chỉ cập nhật tọa độ các hộp khác, không làm rớt con trỏ
+      return;
+    }
 
-    const commit = () => {
-      const val = box.value.trim();
-      editingTextId = '';
-      overlay.innerHTML = '';
-      if (!val) ink.texts = ink.texts.filter(t => t.id !== item.id);
-      else item.text = val;
-      redrawMain();
-      scheduleSave();
-    };
-    box.addEventListener('blur', commit);
-    box.addEventListener('keydown', e => {
-      if (e.key === 'Escape') { e.preventDefault(); box.blur(); }
-      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); box.blur(); }
-    });
+    const { scale } = sheetMetrics();
+    const s = scale || 1;
+    const frag = document.createDocumentFragment();
+
+    for (const t of (ink.texts || [])) {
+      const box = document.createElement('div');
+      box.className = 'ink-text-box';
+      box.dataset.tbId = t.id;
+      const wLog = clamp(t.w || 340, 120, Math.max(120, INK_W - t.x));
+      box.style.left = `${(t.x / INK_W) * 100}%`;
+      box.style.top = `${round1(t.y * s)}px`;
+      box.style.width = `${(wLog / INK_W) * 100}%`;
+
+      const bar = document.createElement('div');
+      bar.className = 'ink-tb-bar';
+      bar.innerHTML =
+        `<span class="ink-tb-drag" title="Kéo để di chuyển vị trí">⋮⋮</span>` +
+        `<button type="button" data-tb-act="smaller" title="Giảm cỡ chữ">A−</button>` +
+        `<button type="button" data-tb-act="bigger" title="Tăng cỡ chữ">A+</button>` +
+        `<button type="button" data-tb-act="color" title="Đổi màu chữ">🎨</button>` +
+        `<button type="button" data-tb-act="del" class="danger" title="Xóa hộp chữ">✕</button>`;
+
+      const body = document.createElement('div');
+      body.className = 'ink-tb-body';
+      body.contentEditable = 'true';
+      body.textContent = t.text || '';
+      body.setAttribute('placeholder', 'Gõ tại đây...');
+      body.style.fontSize = `${t.size || 16}px`;
+      body.style.color = t.color || (note.paperTheme === 'dark' ? '#f3f5fb' : '#111827');
+
+      const resize = document.createElement('div');
+      resize.className = 'ink-tb-resize';
+      resize.title = 'Kéo đổi bề ngang hộp chữ';
+
+      box.appendChild(bar);
+      box.appendChild(body);
+      box.appendChild(resize);
+      frag.appendChild(box);
+
+      body.addEventListener('input', () => {
+        t.text = body.innerText;
+        maybeGrowPageForY(t.y + (box.offsetHeight / s) + 40);
+        scheduleSave();
+      });
+
+      body.addEventListener('paste', e => {
+        e.preventDefault();
+        const txt = e.clipboardData?.getData('text/plain') || '';
+        if (txt && typeof document.execCommand === 'function') document.execCommand('insertText', false, txt);
+      });
+
+      body.addEventListener('blur', e => {
+        if (e.relatedTarget && box.contains(e.relatedTarget)) return;
+        const val = body.innerText.trim();
+        if (!val) {
+          ink.texts = ink.texts.filter(x => x.id !== t.id);
+          box.remove();
+          scheduleSave();
+        } else {
+          t.text = body.innerText;
+          scheduleSave();
+        }
+      });
+
+      body.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { e.preventDefault(); body.blur(); }
+      });
+
+      bar.addEventListener('click', e => {
+        const btn = e.target.closest('[data-tb-act]');
+        if (!btn) return;
+        e.stopPropagation();
+        const act = btn.dataset.tbAct;
+        if (act === 'del') {
+          pushUndoSnapshot(note);
+          ink.texts = ink.texts.filter(x => x.id !== t.id);
+          renderTextBoxes();
+          scheduleSave();
+          return;
+        }
+        if (act === 'smaller' || act === 'bigger') {
+          t.size = clamp((t.size || 16) + (act === 'bigger' ? 2 : -2), 11, 48);
+          body.style.fontSize = `${t.size}px`;
+          scheduleSave();
+        } else if (act === 'color') {
+          const idx = COLORS.findIndex(c => c.toLowerCase() === String(t.color || '').toLowerCase());
+          t.color = COLORS[(idx + 1) % COLORS.length];
+          body.style.color = t.color;
+          scheduleSave();
+        }
+        body.focus();
+      });
+
+      const dragHandle = bar.querySelector('.ink-tb-drag');
+      dragHandle?.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        dragHandle.setPointerCapture?.(e.pointerId);
+        const startX = e.clientX, startY = e.clientY, origX = t.x, origY = t.y;
+        const curS = sheetMetrics().scale || 1;
+        const onMove = ev => {
+          t.x = clamp(round1(origX + (ev.clientX - startX) / curS), 8, INK_W - 100);
+          t.y = Math.max(0, round1(origY + (ev.clientY - startY) / curS));
+          box.style.left = `${(t.x / INK_W) * 100}%`;
+          box.style.top = `${round1(t.y * curS)}px`;
+        };
+        const onUp = () => {
+          dragHandle.removeEventListener('pointermove', onMove);
+          dragHandle.removeEventListener('pointerup', onUp);
+          t.y = snapYToPaperLine(t.y, note);
+          box.style.top = `${round1(t.y * curS)}px`;
+          maybeGrowPageForY(t.y + 80);
+          scheduleSave();
+        };
+        dragHandle.addEventListener('pointermove', onMove);
+        dragHandle.addEventListener('pointerup', onUp);
+      });
+
+      resize.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        resize.setPointerCapture?.(e.pointerId);
+        const startX = e.clientX, origW = t.w || 340, curS = sheetMetrics().scale || 1;
+        const onMove = ev => {
+          t.w = clamp(round1(origW + (ev.clientX - startX) / curS), 110, INK_W - t.x - 10);
+          box.style.width = `${(t.w / INK_W) * 100}%`;
+        };
+        const onUp = () => {
+          resize.removeEventListener('pointermove', onMove);
+          resize.removeEventListener('pointerup', onUp);
+          scheduleSave();
+        };
+        resize.addEventListener('pointermove', onMove);
+        resize.addEventListener('pointerup', onUp);
+      });
+
+      if (focusId && t.id === focusId) {
+        setTimeout(() => {
+          body.focus();
+          const sel = window.getSelection?.();
+          if (sel && typeof document.createRange === 'function') {
+            const rg = document.createRange();
+            rg.selectNodeContents(body);
+            rg.collapse(false);
+            sel.removeAllRanges();
+            sel.addRange(rg);
+          }
+        }, 10);
+      }
+    }
+
+    overlay.replaceChildren(frag);
+  }
+
+  function isClickOnEmptyPaper(e) {
+    if (!e?.target || typeof e.target.closest !== 'function') return false;
+    if (e.target.closest('.ink-text-box, .ink-lasso-bar, img, table, button, a, input, textarea, select, .katex, .image-resize-overlay, .note-image-floating-bar')) {
+      return false;
+    }
+    const nc = $('noteContent');
+    if (!nc || typeof document.createTreeWalker !== 'function' || typeof document.createRange !== 'function') return true;
+    const walker = document.createTreeWalker(nc, NodeFilter.SHOW_TEXT);
+    const cx = e.clientX, cy = e.clientY;
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!node.data || !node.data.trim()) continue;
+      const rg = document.createRange();
+      rg.selectNodeContents(node);
+      const rects = rg.getClientRects();
+      for (const r of rects) {
+        if (cx >= r.left - 14 && cx <= r.right + 16 && cy >= r.top - 8 && cy <= r.bottom + 8) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  function openTextEditorAt(x, y, existing = null) {
+    if (existing) {
+      const el = $('inkTextOverlay')?.querySelector(`.ink-text-box[data-tb-id="${existing.id}"] .ink-tb-body`);
+      if (el) el.focus();
+      return;
+    }
+    createFreeTextBox(x, y, activeNote(), true);
   }
 
   function hitTestTape(ink, x, y) {
@@ -1641,6 +1826,8 @@
     $('inkPalmBtn')?.classList.toggle('active', palmReject);
     $('inkSnapBtn')?.classList.toggle('active', autoSnap);
     $('noteInkVisBtn')?.classList.toggle('active', inkVisible);
+    $('noteFreeTypeBtn')?.classList.toggle('active', freeType);
+    $('noteInkOverlay')?.classList.toggle('text-tool-active', curTool === 'text');
     const note = activeNote(), h = histFor(note?.id);
     if ($('inkUndoBtn')) $('inkUndoBtn').disabled = !h.undo.length;
     if ($('inkRedoBtn')) $('inkRedoBtn').disabled = !h.redo.length;
@@ -1658,6 +1845,14 @@
       $('noteInkOverlay')?.classList.toggle('ink-hidden', !inkVisible);
       updateToolbarButtons();
       redrawAll();
+    });
+    $('noteFreeTypeBtn')?.addEventListener('click', () => {
+      freeType = !freeType;
+      try { localStorage.setItem(FREE_TYPE_KEY, freeType ? '1' : '0'); } catch {}
+      updateToolbarButtons();
+      if (typeof showToast === 'function') {
+        showToast(freeType ? '📍 Đã bật: bấm chỗ trống / dòng kẻ nào là gõ ngay tại đó' : '📝 Đã tắt: bấm vào giấy sẽ gõ nối tiếp như văn bản thường', 'info');
+      }
     });
 
     $('inkToolbar')?.addEventListener('click', e => {
@@ -1750,14 +1945,19 @@
     sheet?.addEventListener('click', e => {
       if (curMode !== 'text' && !typingPassthrough) return;
       if (window.getSelection && !window.getSelection().isCollapsed) return;
+      const note = activeNote();
       const ink = curInk();
-      if (!ink) return;
+      if (!note || !ink) return;
       const pt = toInkCoords(e);
       const tape = hitTestTape(ink, pt.x, pt.y);
       if (tape) {
         tape.revealed = !tape.revealed;
         redrawMain();
         scheduleSave();
+        return;
+      }
+      if (freeType && isClickOnEmptyPaper(e)) {
+        createFreeTextBox(pt.x, pt.y, note, true);
       }
     });
 
@@ -1816,6 +2016,8 @@
     getMode: () => curMode,
     getInkBottomPx,
     syncCanvasSize,
+    snapYToPaperLine,
+    createFreeTextBox,
     undo,
     redo,
     simplifyPoints,
