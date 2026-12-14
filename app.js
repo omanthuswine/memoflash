@@ -5212,7 +5212,7 @@ let noteZoomSaveTimer = null;
 
 function isPortraitOrNarrowViewport() {
   if (typeof window === 'undefined') return false;
-  return window.innerWidth <= 900 || Boolean(window.matchMedia?.('(orientation: portrait) and (max-width: 1024px)')?.matches);
+  return window.innerWidth <= 900 || Boolean(window.matchMedia?.('(orientation: portrait) and (max-width: 1200px)')?.matches);
 }
 
 function noteZoomStorageKey() {
@@ -6140,6 +6140,11 @@ function toggleNotesSidebar() {
 
 document.getElementById('toggleNoteSidebarBtn')?.addEventListener('click', toggleNotesSidebar);
 document.getElementById('noteInlineSidebarBtn')?.addEventListener('click', toggleNotesSidebar);
+document.getElementById('notesDrawerCloseBtn')?.addEventListener('click', () => {
+  db.settings.notesListCollapsed = true;
+  applyNotesListCollapsed();
+  saveDB();
+});
 
 // Chạm vào vùng trang giấy khi ngăn DS đang mở trên màn hình dọc → tự đóng ngăn DS
 document.getElementById('noteEditorArea')?.addEventListener('pointerdown', e => {

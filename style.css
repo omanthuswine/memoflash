@@ -2698,8 +2698,20 @@ body.app-loading::after {
   }
 }
 
+.notes-drawer-head {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  font-size: .82rem;
+  font-weight: 700;
+  color: var(--text);
+  padding-bottom: .15rem;
+  border-bottom: 1px solid var(--border);
+}
+
 /* ===== RESPONSIVE (Phone & Android Tablet Portrait) ===== */
-@media (max-width: 900px), (orientation: portrait) and (max-width: 1024px) {
+@media (max-width: 900px), (orientation: portrait) and (max-width: 1200px) {
   .mobile-menu-btn { display: inline-flex; top: .55rem; left: .6rem; width: 38px; height: 38px; z-index: 150; }
   .sidebar { transform: translateX(-100%); transition: transform var(--transition); }
   .sidebar.mobile-open {
@@ -2724,7 +2736,7 @@ body.app-loading::after {
   .library-layout { grid-template-columns: 1fr; }
   .folder-tree-panel { position: static; }
 
-  /* Notes: danh sách trượt ngang (drawer) thay vì chiếm dọc trên màn hình dọc */
+  /* Notes: ngăn kéo trượt ngang rộng rãi, cao hết màn hình */
   .notes-layout {
     display: block;
     position: relative;
@@ -2733,28 +2745,42 @@ body.app-loading::after {
   .notes-layout.sidebar-collapsed {
     display: block;
   }
+  .notes-drawer-head { display: flex; }
   .notes-sidebar {
     position: absolute;
     inset: 0 auto 0 0;
-    z-index: 70;
-    width: min(305px, 85vw);
+    z-index: 75;
+    width: min(380px, 90vw);
     max-height: none;
     height: 100%;
-    border-right: 1px solid var(--border);
+    border-right: 1px solid var(--border-hover);
     border-bottom: none;
-    box-shadow: 8px 0 32px rgba(0, 0, 0, 0.45);
+    box-shadow: 12px 0 38px rgba(0, 0, 0, 0.55);
     transform: translateX(0);
     opacity: 1;
     pointer-events: auto;
     transition: transform .22s ease, opacity .2s ease;
   }
   .notes-layout.sidebar-collapsed .notes-sidebar {
-    width: min(305px, 85vw);
+    width: min(380px, 90vw);
     transform: translateX(-106%);
     opacity: 0;
     pointer-events: none;
   }
-  .note-editor-area { width: 100%; height: 100%; }
+  .notes-layout:not(.sidebar-collapsed) .note-editor-area::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 65;
+    background: rgba(0, 0, 0, 0.35);
+    pointer-events: auto;
+  }
+  .notes-sidebar-header { padding: .45rem .55rem; gap: .32rem; }
+  .notes-list {
+    padding: .35rem .45rem 2.5rem;
+    -webkit-overflow-scrolling: touch;
+  }
+  .note-editor-area { width: 100%; height: 100%; position: relative; }
 
   /* Tối ưu giấy viết tràn lề & toolbar 1 hàng vuốt ngang */
   .note-editor-header { padding: .38rem .55rem; }

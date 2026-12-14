@@ -1,4 +1,4 @@
-const CACHE_NAME = 'memoflash-static-v7';
+const CACHE_NAME = 'memoflash-static-v8';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -26,7 +26,13 @@ const CORE_ASSETS = [
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(CORE_ASSETS))
+      .then(cache => Promise.all(
+        CORE_ASSETS.map(url =>
+          fetch(new Request(url, { cache: 'reload' }))
+            .then(res => (res && res.ok ? cache.put(url, res) : null))
+            .catch(() => null)
+        )
+      ))
       .then(() => self.skipWaiting())
   );
 });
@@ -64,9 +70,9 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Network-first for HTML/CSS/JS so updates on GitHub Pages apply immediately while still working offline
+  // Network-first with HTTP cache bypass for HTML/CSS/JS so updates on GitHub Pages apply immediately
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then(res => {
         if (res && res.ok && res.type === 'basic') {
           const copy = res.clone();
@@ -77,7 +83,7 @@ self.addEventListener('fetch', event => {
       .catch(async () => {
         const cached = await caches.match(req, { ignoreSearch: true });
         if (cached) return cached;
-        if (req.mode === 'navigate') return caches.match('./index.html');
+        if (req.mode === 'navigate') return caches.match('./index.html', { ignoreSearch: true });
         return new Response('Offline', { status: 503, statusText: 'Offline' });
       })
   );
