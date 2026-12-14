@@ -260,113 +260,6 @@ function sendJson(res, status, obj) {
   res.end(JSON.stringify(obj));
 }
 
-// ══════════════════════════════════════════════════════════════════
-// BÀI ĐỌC GIỜ GIẢI LAO (Góc học tập): đọc RSS của các báo hộ trình duyệt
-// (trang báo không cho trang khác gọi thẳng). Chỉ đọc đúng các nguồn dưới đây – không phải proxy tùy ý.
-// Mỗi nguồn giữ đệm 20 phút trong bộ nhớ; nguồn lỗi thì dùng tạm bản cũ.
-// ══════════════════════════════════════════════════════════════════
-const READ_FEEDS = {
-  vi: {
-    ai: [
-      { url: 'https://genk.vn/rss/ai.rss', source: 'Genk' },
-      { url: 'https://tuoitre.vn/rss/nhip-song-so.rss', source: 'Tuổi Trẻ', aiOnly: true },
-      { url: 'https://vnexpress.net/rss/khoa-hoc-cong-nghe.rss', source: 'VnExpress', aiOnly: true },
-      { url: 'https://dantri.com.vn/rss/cong-nghe.rss', source: 'Dân trí', aiOnly: true },
-      { url: 'https://thanhnien.vn/rss/cong-nghe.rss', source: 'Thanh Niên', aiOnly: true },
-      { url: 'https://tuoitre.vn/rss/giao-duc.rss', source: 'Tuổi Trẻ', aiOnly: true },
-    ],
-    other: [
-      { url: 'https://tuoitre.vn/rss/khoa-hoc.rss', source: 'Tuổi Trẻ', label: '🔬 Khoa học', noAi: true },
-      { url: 'https://vnexpress.net/rss/suc-khoe.rss', source: 'VnExpress', label: '💪 Sức khỏe' },
-      { url: 'https://vnexpress.net/rss/giao-duc.rss', source: 'VnExpress', label: '🎓 Giáo dục', noAi: true },
-    ],
-  },
-  en: {
-    ai: [
-      { url: 'https://www.theverge.com/rss/ai-artificial-intelligence/index.xml', source: 'The Verge' },
-      { url: 'https://www.technologyreview.com/topic/artificial-intelligence/feed', source: 'MIT Technology Review' },
-      { url: 'https://www.sciencedaily.com/rss/computers_math/artificial_intelligence.xml', source: 'ScienceDaily' },
-      { url: 'https://news.mit.edu/rss/topic/artificial-intelligence2', source: 'MIT News' },
-      { url: 'https://blog.google/technology/ai/rss/', source: 'Google' },
-      { url: 'https://feeds.bbci.co.uk/news/technology/rss.xml', source: 'BBC', aiOnly: true },
-    ],
-    other: [
-      { url: 'https://www.sciencedaily.com/rss/top/science.xml', source: 'ScienceDaily', label: '🔬 Science', noAi: true },
-      { url: 'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml', source: 'BBC', label: '🌍 Science & Environment', noAi: true },
-    ],
-  },
-};
-const FEED_TTL_MS = 20 * 60 * 1000;
-const feedCache = new Map(); // url → { at, items }
-// "AI" viết hoa đứng riêng (tiếng Việt "ai" = người nào) hoặc các từ khóa AI quen thuộc
-const AI_RE = /(^|[^\p{L}])(AI|A\.I\.)([^\p{L}]|$)|\bLLMs?\b|\bGPT/u;
-const AI_WORDS_RE = /trí tuệ nhân tạo|artificial intelligence|chatgpt|openai|gemini|claude|anthropic|copilot|chatbot|deepseek|học máy|machine learning|deep learning|mô hình ngôn ngữ/i;
-const isAi = s => AI_RE.test(s) || AI_WORDS_RE.test(s);
-
-const NAMED_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', ndash: '–', mdash: '—', hellip: '…', laquo: '«', raquo: '»', middot: '·', deg: '°' };
-const ACCENTS = { acute: '́', grave: '̀', circ: '̂', tilde: '̃', uml: '̈' };
-function decodeEntities(s) {
-  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, n) => {
-    if (n[0] === '#') { const c = n[1] === 'x' || n[1] === 'X' ? parseInt(n.slice(2), 16) : parseInt(n.slice(1), 10); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : m; }
-    if (NAMED_ENTITIES[n]) return NAMED_ENTITIES[n];
-    const a = n.match(/^([a-zA-Z])(acute|grave|circ|tilde|uml)$/); // &aacute; &ecirc;... (báo Thanh Niên dùng nhiều)
-    return a ? (a[1] + ACCENTS[a[2]]).normalize('NFC') : m;
-  });
-}
-const unCdata = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
-const htmlToText = s => decodeEntities(s.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
-
-function parseFeed(xml) {
-  return xml.split(/<item[\s>]|<entry[\s>]/).slice(1).map(block => {
-    const get = t => { const m = block.match(new RegExp(`<${t}(?:\\s[^>]*)?>([\\s\\S]*?)</${t}>`)); return m ? unCdata(m[1]) : ''; };
-    let desc = get('description') || get('summary') || get('content');
-    if (/&lt;/.test(desc)) desc = decodeEntities(desc); // mô tả HTML bị mã hóa thành &lt;p&gt;...
-    const img = (block.match(/<enclosure[^>]*url="([^"]+)"[^>]*type="image/) || block.match(/<media:(?:content|thumbnail)[^>]*url="([^"]+)"/) || desc.match(/<img[^>]*src="([^"]+)"/) || [])[1] || '';
-    const link = get('link').trim() || (block.match(/<link[^>]*href="([^"]+)"/) || [])[1] || '';
-    return {
-      title: htmlToText(get('title')),
-      link: decodeEntities(link),
-      summary: htmlToText(desc).replace(/^\(Dân trí\) - /, ''),
-      image: /^https:\/\//.test(img) ? decodeEntities(img) : '',
-      date: Date.parse(get('pubDate') || get('published') || get('updated')) || 0,
-    };
-  }).filter(it => it.title && /^https?:\/\//.test(it.link));
-}
-
-async function getFeed(url) {
-  const c = feedCache.get(url);
-  if (c && Date.now() - c.at < FEED_TTL_MS) return c.items;
-  try {
-    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) MemoFlash/1.0' }, signal: AbortSignal.timeout(10000) });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const items = parseFeed(await r.text()).slice(0, 80);
-    feedCache.set(url, { at: Date.now(), items });
-    return items;
-  } catch (e) {
-    return c ? c.items : null; // lỗi mạng → dùng tạm bản cũ nếu có
-  }
-}
-
-// Gộp các nguồn của 1 nhóm (vd. tiếng Việt – AI), lọc theo chủ đề, bỏ bài trùng, mới nhất lên đầu
-async function getReads(lang, topic) {
-  const feeds = READ_FEEDS[lang][topic];
-  const lists = await Promise.all(feeds.map(f => getFeed(f.url)));
-  const seen = new Set(), items = [];
-  lists.forEach((list, i) => {
-    const f = feeds[i];
-    (list || []).forEach(it => {
-      const ai = isAi(`${it.title} ${it.summary}`);
-      if ((f.aiOnly && !ai) || (f.noAi && ai)) return;
-      const key = it.title.toLowerCase();
-      if (seen.has(it.link) || seen.has(key)) return;
-      seen.add(it.link); seen.add(key);
-      items.push({ ...it, source: f.source, label: f.label || '' });
-    });
-  });
-  items.sort((a, b) => b.date - a.date);
-  return { items: items.slice(0, 150), failed: lists.filter(l => !l).length, total: feeds.length };
-}
-
 // ── HTTP Server ────────────────────────────────────────────────────
 const server = http.createServer((req, res) => {
   // Chặn DNS-rebinding: chỉ chấp nhận truy cập qua localhost / 127.0.0.1
@@ -526,14 +419,6 @@ const server = http.createServer((req, res) => {
     } catch (e) {
       sendJson(res, 500, { error: e.message });
     }
-    return;
-  }
-
-  // ── API: GET /api/reads?lang=vi|en&topic=ai|other → bài báo mới cho giờ giải lao ──
-  if (req.method === 'GET' && url.pathname === '/api/reads') {
-    const lang = url.searchParams.get('lang'), topic = url.searchParams.get('topic');
-    if (!READ_FEEDS[lang]?.[topic]) { sendJson(res, 400, { error: 'lang/topic không hợp lệ' }); return; }
-    getReads(lang, topic).then(r => sendJson(res, 200, r), e => sendJson(res, 500, { error: e.message }));
     return;
   }
 

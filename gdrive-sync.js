@@ -19,6 +19,7 @@
   const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
   const DATA_FILENAME = 'memoflash_data.json';
   const CONFLICT_BACKUP_NAME = 'memoflash_conflict_backup.json';
+  const DEFAULT_WEB_URL = 'https://omanthuswine.github.io/memoflash/';
 
   let statusState = 'idle'; // idle | ok | syncing | expired | conflict | offline | error
   let statusDetail = '';
@@ -514,6 +515,7 @@
     if (!base && bridge()?.isLocalHost?.() === false) {
       base = location.origin + location.pathname;
     }
+    if (!base) base = DEFAULT_WEB_URL;
     if (!base) return '';
     if (!/^https?:\/\//i.test(base)) base = 'https://' + base;
     try {
@@ -534,7 +536,7 @@
     const webInput = $('gdriveWebUrlInput');
     const savedWeb = lsGet(LS_WEB_URL, '');
     if (webInput && document.activeElement !== webInput && !webInput.value) {
-      webInput.value = savedWeb || (bridge()?.isLocalHost?.() === false ? location.origin + location.pathname : '');
+      webInput.value = savedWeb || (bridge()?.isLocalHost?.() === false ? location.origin + location.pathname : DEFAULT_WEB_URL);
     }
 
     const badge = $('gdriveStatusBadge');

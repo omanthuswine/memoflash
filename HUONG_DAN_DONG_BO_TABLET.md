@@ -11,8 +11,8 @@ Bạn chỉ cần thiết lập **1 lần duy nhất** (~5 phút), hoàn toàn *
 3. Vào **Settings → Pages** trong repository:
    - **Source**: `Deploy from a branch`
    - **Branch**: chọn `main` (hoặc `master`), thư mục `/ (root)` → bấm **Save**.
-4. Chờ ~1 phút để GitHub cấp địa chỉ web dạng:
-   `https://<ten-github-cua-ban>.github.io/memoflash/`
+4. Chờ ~1 phút để GitHub cấp địa chỉ web:
+   `https://omanthuswine.github.io/memoflash/`
 
 ---
 
@@ -27,7 +27,7 @@ Bạn chỉ cần thiết lập **1 lần duy nhất** (~5 phút), hoàn toàn *
    - **Application type**: chọn **Web application**.
    - Ở **Authorized JavaScript origins**, bấm **Add URI** để thêm đủ 2 dòng sau:
      - `http://localhost:7823` *(cho PC)*
-     - `https://<ten-github-cua-ban>.github.io` *(cho Tablet Android — không có dấu `/` hay `/memoflash` ở cuối)*
+     - `https://omanthuswine.github.io` *(cho Tablet Android — không có dấu `/` hay `/memoflash` ở cuối)*
    - Bấm **Create** và copy **Client ID** (dạng `123456...-xxxx.apps.googleusercontent.com`).
 
 ---
@@ -36,7 +36,7 @@ Bạn chỉ cần thiết lập **1 lần duy nhất** (~5 phút), hoàn toàn *
 1. Mở MemoFlash trên PC (`http://localhost:7823`) → nhấn **`Ctrl + F5`**.
 2. Vào **Cài đặt → ☁️ Đồng bộ Google Drive**:
    - Dán **Google OAuth Client ID** vừa tạo → bấm **💾 Lưu ID**.
-   - Dán link GitHub Pages của bạn vào ô bên dưới (vd `https://<ten-github>.github.io/memoflash/`).
+   - Ô link web đã điền sẵn `https://omanthuswine.github.io/memoflash/`.
    - Bấm **🔑 Đăng nhập Google** → chọn tài khoản Google → cấp quyền cho ứng dụng.
    - Đợi thấy trạng thái **🟢 Đã kết nối Google Drive** (toàn bộ thẻ, ghi chú, ảnh, Pomodoro, chi tiêu đã được đẩy lên Drive).
 3. Bấm **📱 Copy link mở trên Tablet** và gửi link đó sang máy tính bảng Android (qua Zalo/Messenger/email cho chính mình).
