@@ -35,8 +35,10 @@
   let lastAutoSyncAt = 0;
   let deferredInstallPrompt = null;
   let gisPromise = null;
-  let tokenClient = null;
-  let tokenClientId = '';
+  let authPending = null;       // đang tự xin lại phiên
+  let lastAuthError = '';
+  let timerAuthFailed = false; // thử không cần chạm mà không được (trình duyệt chặn cửa sổ)
+  let tapAuthFailed = false;   // người dùng đóng cửa sổ / Google từ chối → thôi, không mở lại liên tục
   let imageFileMap = new Map(); // imgId -> drive fileId
   let dataFileId = '';
 
@@ -116,40 +118,83 @@
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return '';
 
     await loadGisScript();
+    const email = readTokenObj()?.email || '';
+    const hint = email.includes('@') ? email : ''; // tài khoản đã dùng gần nhất → Google không hỏi chọn lại
+    lastAuthError = '';
     return new Promise((resolve, reject) => {
-      const finish = resp => {
-        if (resp?.error) {
-          if (interactive && resp.error !== 'popup_closed_by_user') {
-            reject(new Error(resp.error_description || resp.error));
-          } else {
-            resolve('');
+      const timer = interactive ? 0 : setTimeout(() => { lastAuthError = 'timeout'; resolve(''); }, 60000);
+      // Mỗi lần xin phiên tạo client riêng: client dùng lại giữ error_callback của LẦN ĐẦU, nên lần sau bị chặn
+      // cửa sổ thì lời hứa không bao giờ kết thúc → đồng bộ kẹt "đang đồng bộ" tới khi tải lại trang
+      const client = window.google.accounts.oauth2.initTokenClient({
+        client_id: cid,
+        scope: SCOPE,
+        ...(hint ? { login_hint: hint } : {}),
+        callback: resp => {
+          clearTimeout(timer);
+          if (resp?.error) {
+            lastAuthError = resp.error;
+            if (interactive && resp.error !== 'popup_closed_by_user') {
+              reject(new Error(resp.error_description || resp.error));
+            } else {
+              resolve('');
+            }
+            return;
           }
-          return;
-        }
-        const token = resp?.access_token || '';
-        const expiresIn = Number(resp?.expires_in) || 3500;
-        const cur = readTokenObj() || {};
-        saveTokenObj({ token, expiresAt: Date.now() + expiresIn * 1000, email: cur.email || '' });
-        lsSet(LS_CONNECTED, '1');
-        resolve(token);
-      };
-
-      if (!tokenClient || tokenClientId !== cid) {
-        tokenClientId = cid;
-        tokenClient = window.google.accounts.oauth2.initTokenClient({
-          client_id: cid,
-          scope: SCOPE,
-          callback: finish,
-          error_callback: err => {
-            if (interactive) reject(new Error(err?.message || 'Đăng nhập Google bị hủy hoặc bị chặn'));
-            else resolve('');
-          },
-        });
-      } else {
-        tokenClient.callback = finish;
-      }
-      tokenClient.requestAccessToken({ prompt: interactive ? 'select_account' : '' });
+          const token = resp?.access_token || '';
+          const expiresIn = Number(resp?.expires_in) || 3500;
+          const cur = readTokenObj() || {};
+          saveTokenObj({ token, expiresAt: Date.now() + expiresIn * 1000, email: cur.email || '' });
+          lsSet(LS_CONNECTED, '1');
+          timerAuthFailed = false;
+          tapAuthFailed = false;
+          resolve(token);
+        },
+        error_callback: err => {
+          clearTimeout(timer);
+          lastAuthError = err?.type || 'unknown';
+          if (interactive) reject(new Error(err?.message || 'Đăng nhập Google bị hủy hoặc bị chặn'));
+          else resolve('');
+        },
+      });
+      client.requestAccessToken({ prompt: hint || !interactive ? '' : 'select_account' });
     });
+  }
+
+  // ── Tự đăng nhập lại bằng tài khoản gần nhất ─────────────────────
+  // Phiên Google chỉ sống ~1 giờ. Cho phép cửa sổ bật lên thì app tự xin lại ngay khi mở;
+  // không thì trình duyệt chỉ cho mở ngay sau một thao tác → mượn lần bấm đầu tiên vào app.
+  function autoSignIn(fromTap) {
+    const token = getValidToken();
+    if (token) return Promise.resolve(token);
+    if (authPending) return authPending;
+    if (tapAuthFailed || (!fromTap && timerAuthFailed)) return Promise.resolve('');
+    lastAuthError = '';
+    authPending = requestAccessToken(false).catch(() => '').then(got => {
+      authPending = null;
+      if (!got && lastAuthError) {
+        timerAuthFailed = true;
+        if (lastAuthError !== 'popup_failed_to_open') tapAuthFailed = true;
+      }
+      if (!got && statusState === 'expired') { statusDetail = expiredDetail(); renderUI(); }
+      return got;
+    });
+    return authPending;
+  }
+
+  function expiredDetail() {
+    return tapAuthFailed
+      ? 'Chưa tự đăng nhập lại được — bấm Đăng nhập lại Google'
+      : 'Phiên Google đã hết hạn — sẽ tự đăng nhập lại khi bạn bấm vào app';
+  }
+
+  // Không mượn cú bấm lúc đang viết tay / gõ chữ: cửa sổ bật lên sẽ làm đứt nét, mất con trỏ
+  const NO_TAP_SIGNIN = 'canvas, input, textarea, select, [contenteditable="true"], #gdriveSyncGroup';
+  function onTapSignIn(e) {
+    if (!e.isTrusted || lsGet(LS_CONNECTED) !== '1' || !getClientId() || getValidToken() || tapAuthFailed) return;
+    if (navigator.onLine === false || e.target.closest?.(NO_TAP_SIGNIN)) return;
+    // Chưa tải xong thư viện Google thì tải trước, lần bấm sau mới mở (chờ lâu trình duyệt sẽ chặn cửa sổ)
+    if (!window.google?.accounts?.oauth2) { loadGisScript().catch(() => {}); return; }
+    autoSignIn(true).then(got => { if (got) syncNow(false); else renderUI(); });
   }
 
   async function driveFetch(url, opts = {}) {
@@ -165,7 +210,7 @@
       const cur = readTokenObj() || {};
       saveTokenObj(cur.email ? { token: '', expiresAt: 0, email: cur.email } : null);
       statusState = 'expired';
-      statusDetail = 'Phiên đăng nhập Google đã hết hạn — bấm Đăng nhập lại';
+      statusDetail = expiredDetail();
       renderUI();
       throw new Error('AUTH_EXPIRED');
     }
@@ -562,11 +607,11 @@
     renderUI();
 
     try {
-      const token = getValidToken() || await requestAccessToken(interactive);
+      const token = getValidToken() || await (interactive ? requestAccessToken(true) : autoSignIn(false));
       if (!token) {
         statusState = getClientId() ? 'expired' : 'idle';
         statusDetail = lsGet(LS_CONNECTED) === '1'
-          ? 'Cần bấm Đăng nhập Google để tiếp tục đồng bộ'
+          ? expiredDetail()
           : 'Chưa đăng nhập Google';
         renderUI();
         return false;
@@ -799,7 +844,7 @@
     $('syncBackupRestoreBtn')?.addEventListener('click', restoreBackup);
     $('cloudSyncPill')?.addEventListener('click', () => {
       if (isConnected()) syncNow(true);
-      else if (typeof navigateTo === 'function') navigateTo('settings');
+      else if (!authPending && typeof navigateTo === 'function') navigateTo('settings');
     });
     $('pwaInstallBtn')?.addEventListener('click', async () => {
       if (!deferredInstallPrompt) return;
@@ -859,8 +904,11 @@
       });
     }
 
+    document.addEventListener?.('click', onTapSignIn, true);
+
     // Chờ initServerSync() ổn định rồi mới tự động đồng bộ Drive
     if (getClientId() && lsGet(LS_CONNECTED) === '1') {
+      loadGisScript().catch(() => {}); // để lần bấm đầu tiên mở được cửa sổ ngay
       setTimeout(() => { syncNow(false); }, 1200);
     }
   }
