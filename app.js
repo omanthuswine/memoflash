@@ -25,7 +25,8 @@ const syncChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('memof
 function hasAnyData(d) {
   return !!d && ((d.cards?.length || 0) + (d.notes?.length || 0) + (d.decks?.length || 0)
     + (d.money?.items?.length || 0) + Object.keys(d.focus?.days || {}).length // cả chi tiêu, giờ học,
-    + (d.focus?.tasks?.length || 0) + (d.focus?.goals?.length || 0) + (d.focus?.rules?.length || 0)) > 0; // kế hoạch, nguyên tắc
+    + (d.focus?.tasks?.length || 0) + (d.focus?.goals?.length || 0) + (d.focus?.rules?.length || 0) // kế hoạch, nguyên tắc
+    + (d.timetable?.items?.length || 0)) > 0; // thời khóa biểu
 }
 
 // Thay toàn bộ nội dung db (Object.assign đơn thuần sẽ giữ lại các key cũ không có trong bản mới)
@@ -116,6 +117,8 @@ function refreshCurrentView(openNoteChanged) {
       renderFocusView();
     } else if (currentView === 'money' && typeof renderMoneyView === 'function') {
       renderMoneyView();
+    } else if (currentView === 'timetable') {
+      window.renderTimetable?.();
     } else if (currentView === 'notes' && typeof renderNotesView === 'function') {
       const noteContentEl = document.getElementById('noteContent');
       const titleInputEl = document.getElementById('noteTitleInput');
@@ -1699,8 +1702,8 @@ document.querySelectorAll('[data-home-goto]').forEach(card => {
   card.addEventListener('click', () => navigateTo(card.dataset.homeGoto));
 });
 
-// Phím tắt chuyển nhanh trang (Alt + 1..7)
-const ALT_VIEWS = ['home', 'study', 'focus', 'decks', 'notes', 'money', 'settings'];
+// Phím tắt chuyển nhanh trang (Alt + 1..8; Thời khóa biểu thêm sau nên là Alt+8, không đổi phím cũ)
+const ALT_VIEWS = ['home', 'study', 'focus', 'decks', 'notes', 'money', 'settings', 'timetable'];
 document.addEventListener('keydown', e => {
   if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   if (document.querySelector('.modal-overlay:not(.hidden)')) return;
@@ -1795,6 +1798,7 @@ function renderHome() {
 
   // Render quick focus & today's tasks strip + Hero ring & summary
   renderHomeFocusStrip(totalDue);
+  window.renderHomeTimetable?.();
 
   // Render "Today's review" section
   renderTodayReview();

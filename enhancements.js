@@ -337,6 +337,7 @@
       ['notes', '📝', 'Ghi chú & Sổ tay', 'Alt+5'],
       ['money', '💰', 'Chi tiêu', 'Alt+6'],
       ['settings', '⚙️', 'Cài đặt', 'Alt+7'],
+      ['timetable', '📅', 'Thời khóa biểu', 'Alt+8'],
     ];
     views.forEach(([v, icon, title, hint]) => {
       pushIfMatch('🧭 Chuyển trang', {

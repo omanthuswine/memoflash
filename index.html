@@ -13,11 +13,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;1,400&family=Merriweather:ital,wght@0,400;0,700;1,300&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="style.css?v=16" />
-  <link rel="stylesheet" href="focus.css?v=16" />
-  <link rel="stylesheet" href="money.css?v=16" />
-  <link rel="stylesheet" href="enhancements.css?v=16" />
-  <link rel="stylesheet" href="notes-pro.css?v=16" />
+  <link rel="stylesheet" href="style.css?v=17" />
+  <link rel="stylesheet" href="focus.css?v=17" />
+  <link rel="stylesheet" href="money.css?v=17" />
+  <link rel="stylesheet" href="timetable.css?v=17" />
+  <link rel="stylesheet" href="enhancements.css?v=17" />
+  <link rel="stylesheet" href="notes-pro.css?v=17" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
 </head>
 <body>
@@ -111,6 +112,10 @@
     </button>
     <button class="nav-item" data-view="focus" id="nav-focus" title="Góc học tập (Alt+3)">
       <span class="nav-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/><path d="M10 2h4"/></svg></span><span class="nav-label">Góc học tập</span>
+    </button>
+    <button class="nav-item" data-view="timetable" id="nav-timetable" title="Thời khóa biểu (Alt+8)">
+      <span class="nav-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></span>
+      <span class="nav-label">Thời khóa biểu</span>
     </button>
     <button class="nav-item" data-view="decks" id="nav-decks" title="Thư viện (Alt+4)">
       <span class="nav-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg></span><span class="nav-label">Thư viện</span>
@@ -209,6 +214,7 @@
     </div>
 
     <div class="home-focus-strip" id="homeFocusStrip"></div>
+    <div class="tt-home hidden" id="homeTimetable"></div>
 
     <!-- Today's review section -->
     <div id="todayReviewSection" class="today-review-section hidden">
@@ -1296,6 +1302,30 @@
     </div>
   </section>
 
+  <!-- ========== THỜI KHÓA BIỂU: lịch học / làm việc hằng tuần (timetable.js / timetable.css) ========== -->
+  <section class="view" id="view-timetable">
+    <div class="view-header">
+      <div>
+        <h1 class="view-title">Thời khóa biểu</h1>
+        <p class="view-subtitle">Lịch học, làm việc lặp lại mỗi tuần — bấm ô trống trên lịch để thêm nhanh</p>
+      </div>
+      <button type="button" class="btn btn-primary" id="ttAddBtn">＋ Thêm tiết</button>
+    </div>
+    <div class="tt-layout">
+      <div class="tt-card tt-today-card">
+        <h2 class="tt-h2" id="ttTodayTitle">Hôm nay</h2>
+        <div id="ttToday"></div>
+      </div>
+      <div class="tt-card tt-week-card">
+        <div class="tt-week" id="ttWeek"></div>
+        <div class="tt-dayview">
+          <div class="tt-tabs" id="ttDayTabs"></div>
+          <div id="ttDayList"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ========== CHI TIÊU: ghi khoản chi, tổng theo ngày / tuần / tháng, danh mục, ngân sách (money.js / money.css) ========== -->
   <section class="view" id="view-money">
     <div class="view-header">
@@ -1470,6 +1500,38 @@
 <!-- ===================== MODALS ===================== -->
 
 <!-- FOLDER MODAL -->
+<div class="modal-overlay hidden" id="ttModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="ttModalTitle">Thêm tiết</h2>
+      <button class="modal-close" id="ttModalClose">✕</button>
+    </div>
+    <div class="modal-body tt-form">
+      <label class="form-label" for="ttTitle">Môn / việc <span class="required">*</span></label>
+      <input type="text" class="form-input" id="ttTitle" maxlength="60" list="ttTitleList" placeholder="VD: Toán, Tiếng Anh, Làm việc, Đi gym…" autocomplete="off" />
+      <datalist id="ttTitleList"></datalist>
+      <label class="form-label">Lặp lại vào</label>
+      <div class="tt-days" id="ttDays"></div>
+      <div class="tt-time-row">
+        <label class="form-label">Từ<input type="time" class="form-input" id="ttFrom" /></label>
+        <label class="form-label">Đến<input type="time" class="form-input" id="ttTo" /></label>
+      </div>
+      <label class="form-label" for="ttPlace">Phòng / địa điểm</label>
+      <input type="text" class="form-input" id="ttPlace" maxlength="60" placeholder="Không bắt buộc – vd: P.301, Online" />
+      <label class="form-label" for="ttNote">Ghi chú</label>
+      <input type="text" class="form-input" id="ttNote" maxlength="120" placeholder="Không bắt buộc – vd: mang máy tính, nộp bài" />
+      <label class="form-label">Màu</label>
+      <div class="tt-colors" id="ttColors"></div>
+      <label class="tt-check"><input type="checkbox" id="ttBlock" /> 🛡️ Chặn web gây xao nhãng trong giờ này <small>(PC có cài tiện ích chặn web)</small></label>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-danger hidden" id="ttDelete">Xóa</button>
+      <button type="button" class="btn btn-ghost" id="ttCancel">Hủy</button>
+      <button type="button" class="btn btn-primary" id="ttSave">Lưu</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay hidden" id="folderModal">
   <div class="modal">
     <div class="modal-header">
@@ -1939,16 +2001,17 @@
 
 <div class="toast-container" id="toastContainer"></div>
 <script src="vendor/katex/katex.min.js"></script>
-<script src="app.js?v=16"></script>
-<script src="study-write.js?v=16"></script>
-<script src="notes-organizer.js?v=16"></script>
-<script src="notes-ink.js?v=16"></script>
-<script src="memoflash-blocker/schedule.js?v=16"></script>
-<script src="focus.js?v=16"></script>
-<script src="focus-plan.js?v=16"></script>
-<script src="money.js?v=16"></script>
-<script src="enhancements.js?v=16"></script>
-<script src="sync-merge.js?v=16"></script>
-<script src="gdrive-sync.js?v=16"></script>
+<script src="app.js?v=17"></script>
+<script src="study-write.js?v=17"></script>
+<script src="notes-organizer.js?v=17"></script>
+<script src="notes-ink.js?v=17"></script>
+<script src="memoflash-blocker/schedule.js?v=17"></script>
+<script src="focus.js?v=17"></script>
+<script src="focus-plan.js?v=17"></script>
+<script src="money.js?v=17"></script>
+<script src="timetable.js?v=17"></script>
+<script src="enhancements.js?v=17"></script>
+<script src="sync-merge.js?v=17"></script>
+<script src="gdrive-sync.js?v=17"></script>
 </body>
 </html>

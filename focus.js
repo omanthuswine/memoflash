@@ -907,7 +907,7 @@
       phase: T.phase,
       endsAt,
       remainingMs,
-      schedule: { enabled: Boolean(ready && c.blockEnabled && c.blockSchedule.enabled), entries: c.blockSchedule.entries },
+      schedule: effectiveSchedule(),
     };
   }
 
@@ -916,7 +916,15 @@
     work: () => [{ name: 'Làm việc', days: [1, 2, 3, 4, 5], from: '08:00', to: '12:00' }, { name: 'Làm việc', days: [1, 2, 3, 4, 5], from: '13:00', to: '17:00' }],
     study: () => [{ name: 'Học tập', days: [0, 1, 2, 3, 4, 5, 6], from: '20:00', to: '22:00' }],
   };
-  const scheduleNow = () => window.memoBlockSchedule?.status({ ...cfg().blockSchedule, enabled: cfg().blockEnabled && cfg().blockSchedule.enabled })
+  // Lịch chặn gửi cho tiện ích = các khung giờ ở đây + các tiết trong Thời khóa biểu có bật "Chặn web"
+  function effectiveSchedule() {
+    const c = cfg();
+    const classes = (db.timetable?.items || []).filter(x => x && x.block && x.days?.length)
+      .map(x => ({ id: `tt-${x.id}`, name: x.title, days: x.days, from: x.from, to: x.to }));
+    const entries = [...(c.blockSchedule.enabled ? c.blockSchedule.entries : []), ...classes];
+    return { enabled: Boolean(ready && c.blockEnabled && entries.length), entries };
+  }
+  const scheduleNow = () => window.memoBlockSchedule?.status(effectiveSchedule())
     || { active: false };
 
   function renderSchedule() {

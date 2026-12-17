@@ -1,10 +1,11 @@
-const CACHE_NAME = 'memoflash-static-v16';
+const CACHE_NAME = 'memoflash-static-v17';
 const CORE_ASSETS = [
   './',
   './index.html',
   './style.css',
   './focus.css',
   './money.css',
+  './timetable.css',
   './enhancements.css',
   './notes-pro.css',
   './app.js',
@@ -15,6 +16,7 @@ const CORE_ASSETS = [
   './focus.js',
   './focus-plan.js',
   './money.js',
+  './timetable.js',
   './enhancements.js',
   './sync-merge.js',
   './gdrive-sync.js',
