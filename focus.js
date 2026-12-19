@@ -867,7 +867,7 @@
   let lastBlockSig = '';
   let blockerGuideInit = false;
   let appBlockState = null; // { supported, installed, running, memMB, log } từ server
-  let appBlockBusy = false;
+  let appBlockBusy = ''; // '' | 'install' | 'uninstall' | 'remove'
   let appBlockFetchedAt = 0;
   let runningApps = null;
 
@@ -936,7 +936,7 @@
   // Chặn app (chương trình chạy ngầm trên Windows) dùng chung khung giờ, bật/tắt riêng với chặn web
   function appBlockConfig() {
     const a = cfg().appBlock;
-    return { enabled: Boolean(ready && a.enabled && a.apps.length), apps: a.apps, entries: scheduleEntries() };
+    return { enabled: Boolean(ready && a.enabled), apps: a.apps, entries: scheduleEntries() };
   }
   const scheduleNow = () => window.memoBlockSchedule?.status(effectiveSchedule())
     || { active: false };
@@ -1139,14 +1139,18 @@
     const status = $('appBlockStatus');
     const sched = scheduleNow();
     const hm = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-    status.classList.toggle('sched-warn', Boolean(a.enabled && !appBlockBusy && !(st.installed && st.running)));
+    status.classList.toggle('sched-warn', Boolean(a.enabled && !appBlockBusy && !(st.installed && st.running && !st.outdated)));
     status.innerHTML = appBlockBusy
-      ? '⏳ Đang cài / cập nhật chương trình chạy ngầm…'
+      ? { install: '⏳ Đang bật… Nếu Windows hỏi quyền thì bấm <strong>Có</strong>.', uninstall: '⏳ Đang tắt…', remove: '⏳ Đang gỡ… Nếu Windows hỏi quyền thì bấm <strong>Có</strong>.' }[appBlockBusy]
       : !a.enabled
-        ? 'Đang tắt — không có gì chạy ngầm.'
-        : st.installed && st.running
+        ? `Đang tắt — không có gì chạy ngầm.${st.installed ? ' <button type="button" class="btn btn-ghost btn-xs" id="appBlockRemove">Gỡ hẳn khỏi máy</button>' : ''}`
+        : st.installed && st.outdated
+          ? '🟠 Có bản cập nhật cho chương trình chặn app. <button type="button" class="btn btn-ghost btn-xs" id="appBlockRepair">Cập nhật</button>'
+          : st.installed && st.running
           ? `🟢 Đang chạy ngầm, tự bật cùng Windows · RAM ${st.memMB || '<1'} MB${!a.apps.length ? ' · chưa chọn app nào' : !scheduleEntries().length ? ' · chưa có khung giờ chặn nào' : sched.active ? ` · đang trong giờ chặn tới ${hm(sched.endsAt)}` : ''}`
-          : `🟠 Chương trình chặn app chưa chạy trên máy này. <button type="button" class="btn btn-ghost btn-xs" id="appBlockRepair">Cài lại</button>`;
+          : st.installed
+            ? '🟠 Chương trình chặn app đang không chạy. <button type="button" class="btn btn-ghost btn-xs" id="appBlockRepair">Chạy lại</button>'
+            : '🟠 Cần cài chương trình chặn app (Windows hỏi quyền 1 lần, để đóng được cả game chạy quyền admin). <button type="button" class="btn btn-ghost btn-xs" id="appBlockRepair">Cài</button>';
     $('appBlockList').innerHTML = a.apps.length
       ? a.apps.map(x => `<span class="blocker-chip" title="${escHtml(x.exe)}.exe"><span>${escHtml(x.label || x.exe)}</span><button type="button" data-rm-app="${escHtml(x.exe)}" title="Bỏ chặn ${escHtml(x.label || x.exe)}">✕</button></span>`).join('')
       : '<p class="focus-muted">Chưa chọn app nào — bấm “Chọn từ app đang mở” hoặc gõ tên file chạy.</p>';
@@ -1160,25 +1164,30 @@
     pick.classList.toggle('hidden', !runningApps);
     $('appBlockLog').innerHTML = (st.log || []).filter(l => l.includes('\t')).slice(0, 3).map(l => {
       const [when, what, label, why] = l.split('\t');
-      return `<div>${escHtml(when.slice(11))} · ${escHtml(what)} <strong>${escHtml(label || '')}</strong>${why && what === 'đã đóng' ? ` (${escHtml(why)})` : ''}</div>`;
+      return `<div>${escHtml(when.slice(5, 10).split('-').reverse().join('/'))} ${escHtml(when.slice(11))} · ${escHtml(what)} <strong>${escHtml(label || '')}</strong>${why ? ` (${escHtml(why)})` : ''}</div>`;
     }).join('');
   }
 
-  async function setAppBlock(on) {
+  // action: install (bật / cài / cập nhật), uninstall (tắt), remove (gỡ hẳn khỏi máy)
+  async function setAppBlock(on, action = on ? 'install' : 'uninstall') {
     if (appBlockBusy) return;
     const a = cfg().appBlock;
     a.enabled = on;
     saveDB();
-    appBlockBusy = true;
+    appBlockBusy = action;
     renderAppBlock();
+    if (action !== 'uninstall' && (!appBlockState?.installed || appBlockState?.outdated || action === 'remove')) {
+      showToast('Windows sẽ hỏi quyền quản trị — bấm “Có” để MemoFlash đóng được cả game chạy quyền admin (vd: Genshin)', 'info');
+    }
     try {
-      appBlockState = await appBlockApi('/api/appblock', { action: on ? 'install' : 'uninstall', config: appBlockConfig() });
-      showToast(on ? '💻 Đã bật chặn app — chạy ngầm cùng Windows' : 'Đã tắt chặn app, gỡ khỏi khởi động cùng Windows', 'success');
+      appBlockState = await appBlockApi('/api/appblock', { action, config: appBlockConfig() });
+      showToast(action === 'install' ? '💻 Đã bật chặn app — tự chạy ngầm mỗi khi mở máy'
+        : action === 'remove' ? 'Đã gỡ hẳn chương trình chặn app khỏi máy' : 'Đã tắt chặn app', 'success');
     } catch (e) {
       if (on) { a.enabled = false; saveDB(); }
-      showToast(`Không ${on ? 'bật' : 'tắt'} được chặn app: ${e.message}`, 'error');
+      showToast(`Không ${action === 'remove' ? 'gỡ' : on ? 'bật' : 'tắt'} được chặn app: ${e.message}`, 'error');
     }
-    appBlockBusy = false;
+    appBlockBusy = '';
     appBlockFetchedAt = Date.now();
     syncBlocker(true);
     renderAppBlock();
@@ -1188,7 +1197,8 @@
     const name = String(exe || '').trim().split(/[\\/]/).pop().replace(/\.exe$/i, '').trim().toLowerCase();
     if (!name || /[<>:"|?*]/.test(name)) { showToast('Gõ tên file chạy của app, vd: steam.exe', 'warning'); return false; }
     const a = cfg().appBlock;
-    if (a.apps.some(x => x.exe === name)) { showToast(`${label || name} đã có trong danh sách`, 'info'); return false; }
+    const key = n => n.replace(/\s+/g, '');
+    if (a.apps.some(x => key(x.exe) === key(name))) { showToast(`${label || name} đã có trong danh sách`, 'info'); return false; }
     a.apps.push({ exe: name, label: String(label || name).slice(0, 40) });
     if (/^(brave|chrome|msedge|firefox|opera|vivaldi|coccoc|browser)$/.test(name)) showToast(`Lưu ý: trong giờ chặn ${label || name} sẽ bị đóng — kể cả MemoFlash nếu đang mở trong đó`, 'warning');
     saveDB();
@@ -1464,7 +1474,10 @@
   });
   bindSchedule();
   $('appBlockToggle')?.addEventListener('change', e => setAppBlock(e.target.checked));
-  $('appBlockStatus')?.addEventListener('click', e => { if (e.target.closest('#appBlockRepair')) setAppBlock(true); });
+  $('appBlockStatus')?.addEventListener('click', e => {
+    if (e.target.closest('#appBlockRepair')) setAppBlock(true);
+    else if (e.target.closest('#appBlockRemove')) setAppBlock(false, 'remove');
+  });
   $('appBlockList')?.addEventListener('click', e => {
     const rm = e.target.closest('[data-rm-app]');
     if (!rm) return;

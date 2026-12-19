@@ -1,11 +1,12 @@
 // MemoFlash – chặn app theo giờ (chạy ngầm, tự khởi động cùng Windows).
-// MemoFlash (server.js) dịch file này bằng csc.exe có sẵn trong Windows, đặt exe vào
-// %LOCALAPPDATA%\MemoFlash\AppBlock và ghi config.txt cạnh exe. Chương trình không mở cổng mạng,
-// không có cửa sổ: chỉ đọc config.txt khi file đổi, ngoài giờ chặn thì ngủ tới phút kế tiếp.
+// MemoFlash (server.js) dịch file này bằng csc.exe có sẵn trong Windows; install.ps1 chép exe vào
+// Program Files và tạo tác vụ chạy quyền admin khi đăng nhập (để đóng được cả game chạy quyền admin).
+// Tham số: thư mục chứa config.txt (%LOCALAPPDATA%\MemoFlash\AppBlock). Chương trình không mở cổng mạng,
+// không có cửa sổ: chỉ đọc config.txt khi file đổi, ngoài giờ chặn thì ngủ tới phút kế tiếp; enabled 0 → thoát.
 //
 // config.txt (UTF-8, mỗi dòng một mục):
 //   enabled 1
-//   app <tên tiến trình không đuôi .exe>\t<tên hiển thị>
+//   app <tên tiến trình, không phân biệt hoa thường / dấu cách / đuôi .exe>\t<tên hiển thị>
 //   win <ngày 0-6, 0 = CN, cách nhau dấu phẩy> <HH:MM> <HH:MM> <tên khung giờ>
 //   (chỉ để thử nghiệm) grace <giây> · quiet 1
 using System;
@@ -43,13 +44,16 @@ static class AppBlock
     static extern bool SetProcessWorkingSetSize(IntPtr proc, IntPtr min, IntPtr max);
 
     [STAThread]
-    static int Main()
+    static int Main(string[] args)
     {
-        dir = AppDomain.CurrentDomain.BaseDirectory;
+        dir = args.Length > 0 && args[0].Trim('"', ' ').Length > 0 ? args[0].Trim('"', ' ') : AppDomain.CurrentDomain.BaseDirectory;
         configPath = Path.Combine(dir, "config.txt");
         logPath = Path.Combine(dir, "log.txt");
         bool first;
-        using (var one = new Mutex(true, @"Local\MemoFlashAppBlock_" + ((uint)dir.ToLowerInvariant().GetHashCode()).ToString("x"), out first))
+        Mutex mutex;
+        try { mutex = new Mutex(true, @"Local\MemoFlashAppBlock_" + ((uint)dir.ToLowerInvariant().GetHashCode()).ToString("x"), out first); }
+        catch (UnauthorizedAccessException) { return 0; } // bản quyền admin đang chạy giữ khóa này
+        using (mutex)
         {
             if (!first) return 0; // đã có một bản đang chạy cho thư mục này
             try { File.WriteAllText(Path.Combine(dir, "pid.txt"), Process.GetCurrentProcess().Id.ToString()); } catch { }
@@ -59,6 +63,7 @@ static class AppBlock
             {
                 int wait;
                 try { wait = Tick(); } catch (Exception e) { Log("lỗi\t" + e.Message); wait = 60000; }
+                if (wait < 0) return 0; // đã tắt trong MemoFlash
                 Thread.Sleep(wait);
             }
         }
@@ -67,6 +72,7 @@ static class AppBlock
     static int Tick()
     {
         bool reloaded = LoadConfig();
+        if (!enabled) return -1;
         DateTime now = DateTime.Now;
         Win cur = null;
         DateTime endsAt = now;
@@ -88,12 +94,13 @@ static class AppBlock
             {
                 string label;
                 string name = p.ProcessName;
-                if (!apps.TryGetValue(name.ToLowerInvariant(), out label) || Protected.Contains(name)) continue;
+                string key = Key(name);
+                if (!apps.TryGetValue(key, out label) || Protected.Contains(name)) continue;
                 seen.Add(p.Id);
                 DateTime at;
                 if (!deadline.TryGetValue(p.Id, out at))
                 {
-                    int grace = closedOnce.Contains(name.ToLowerInvariant()) ? Math.Min(10, graceSec) : graceSec;
+                    int grace = closedOnce.Contains(key) ? Math.Min(10, graceSec) : graceSec;
                     at = now.AddSeconds(grace);
                     deadline[p.Id] = at;
                     if (!warn.Contains(label)) warn.Add(label);
@@ -101,7 +108,7 @@ static class AppBlock
                 else if (now >= at)
                 {
                     Close(p, label, cur.Name);
-                    closedOnce.Add(name.ToLowerInvariant());
+                    closedOnce.Add(key);
                     continue;
                 }
                 if (at < soonest) soonest = at;
@@ -183,9 +190,8 @@ static class AppBlock
             else if (key == "app")
             {
                 string[] parts = val.Split('\t');
-                string name = parts[0].Trim().ToLowerInvariant();
-                if (name.EndsWith(".exe")) name = name.Substring(0, name.Length - 4);
-                if (name.Length > 0 && !Protected.Contains(name)) apps[name] = parts.Length > 1 && parts[1].Trim().Length > 0 ? parts[1].Trim() : name;
+                string name = Key(parts[0]);
+                if (name.Length > 0 && !Protected.Contains(name)) apps[name] = parts.Length > 1 && parts[1].Trim().Length > 0 ? parts[1].Trim() : parts[0].Trim();
             }
             else if (key == "win")
             {
@@ -198,6 +204,14 @@ static class AppBlock
             }
         }
         return true;
+    }
+
+    // "Genshin Impact", "genshinimpact.exe" và tiến trình GenshinImpact là một
+    static string Key(string name)
+    {
+        string k = name.Trim().ToLowerInvariant();
+        if (k.EndsWith(".exe")) k = k.Substring(0, k.Length - 4);
+        return k.Replace(" ", "");
     }
 
     static bool Minutes(string hm, out int m)
@@ -231,6 +245,6 @@ static class AppBlock
     {
         GC.Collect();
         GC.WaitForPendingFinalizers();
-        try { SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, (IntPtr)(-1), (IntPtr)(-1)); } catch { }
+        try { using (Process me = Process.GetCurrentProcess()) SetProcessWorkingSetSize(me.Handle, (IntPtr)(-1), (IntPtr)(-1)); } catch { }
     }
 }

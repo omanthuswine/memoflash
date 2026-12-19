@@ -21,12 +21,16 @@ const BACKUP_DIR   = path.join(DATA_DIR, 'backups');
 const IMAGE_DIR    = path.join(DATA_DIR, 'images'); // ảnh ghi chú lưu riêng (xem phần "ẢNH GHI CHÚ" bên dưới)
 const BACKUP_KEEP_DAYS = 14;
 const OPEN_BROWSER = process.env.MEMOFLASH_NO_BROWSER !== '1';
-// Chặn app theo giờ (memoflash-appblock): khi thử nghiệm (có MEMOFLASH_DATA_DIR) dùng thư mục + khóa tự chạy riêng
+// Chặn app theo giờ (memoflash-appblock). Khi thử nghiệm (có MEMOFLASH_DATA_DIR): thư mục + tác vụ riêng,
+// chạy quyền thường, không hỏi UAC – không đụng tới bản thật trên máy.
+const APPBLOCK_TEST = Boolean(process.env.MEMOFLASH_DATA_DIR);
+const APPBLOCK_DIR  = APPBLOCK_TEST ? path.join(DATA_DIR, 'AppBlock')
+  : path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'MemoFlash', 'AppBlock');
 const appBlock = require('./memoflash-appblock/manager.js')({
-  dir: process.env.MEMOFLASH_APPBLOCK_DIR || (process.env.MEMOFLASH_DATA_DIR
-    ? path.join(DATA_DIR, 'AppBlock')
-    : path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'MemoFlash', 'AppBlock')),
-  runName: process.env.MEMOFLASH_APPBLOCK_RUNNAME || (process.env.MEMOFLASH_DATA_DIR ? 'MemoFlashAppBlockTest' : 'MemoFlashAppBlock'),
+  dir: APPBLOCK_DIR,
+  binDir: APPBLOCK_TEST ? path.join(APPBLOCK_DIR, 'bin') : path.join(process.env.ProgramFiles || 'C:\\Program Files', 'MemoFlash', 'AppBlock'),
+  taskName: APPBLOCK_TEST ? 'MemoFlashAppBlockTest' : 'MemoFlashAppBlock',
+  elevate: !APPBLOCK_TEST,
 });
 
 // Tạo thư mục lưu trữ nếu chưa có
