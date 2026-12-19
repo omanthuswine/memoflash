@@ -21,6 +21,13 @@ const BACKUP_DIR   = path.join(DATA_DIR, 'backups');
 const IMAGE_DIR    = path.join(DATA_DIR, 'images'); // ảnh ghi chú lưu riêng (xem phần "ẢNH GHI CHÚ" bên dưới)
 const BACKUP_KEEP_DAYS = 14;
 const OPEN_BROWSER = process.env.MEMOFLASH_NO_BROWSER !== '1';
+// Chặn app theo giờ (memoflash-appblock): khi thử nghiệm (có MEMOFLASH_DATA_DIR) dùng thư mục + khóa tự chạy riêng
+const appBlock = require('./memoflash-appblock/manager.js')({
+  dir: process.env.MEMOFLASH_APPBLOCK_DIR || (process.env.MEMOFLASH_DATA_DIR
+    ? path.join(DATA_DIR, 'AppBlock')
+    : path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'MemoFlash', 'AppBlock')),
+  runName: process.env.MEMOFLASH_APPBLOCK_RUNNAME || (process.env.MEMOFLASH_DATA_DIR ? 'MemoFlashAppBlockTest' : 'MemoFlashAppBlock'),
+});
 
 // Tạo thư mục lưu trữ nếu chưa có
 fs.mkdirSync(BACKUP_DIR, { recursive: true });
@@ -444,8 +451,15 @@ const server = http.createServer((req, res) => {
         ...(body?.schedule && typeof body.schedule === 'object' ? { schedule: body.schedule } : {}), // lịch chặn theo giờ (tiện ích tự kiểm tra lại)
         updatedAt: Date.now(),
       };
+      if (body?.appBlock) appBlock.setConfig(body.appBlock); // lịch + danh sách app cho chương trình chặn app chạy ngầm
       sendJson(res, 200, { ok: true });
     });
+    return;
+  }
+
+  // ── API: /api/appblock → cài / gỡ / trạng thái chương trình chặn app (memoflash-appblock) ──
+  if (url.pathname === '/api/appblock' || url.pathname.startsWith('/api/appblock/')) {
+    appBlock.handle(req, res, url, { readBody, sendJson });
     return;
   }
 
@@ -492,6 +506,7 @@ server.listen(PORT, '127.0.0.1', () => {
 
   // Tự mở trình duyệt
   if (OPEN_BROWSER) exec(`start ${url}`);
+  appBlock.resume().catch(e => console.error('  ⚠️ Chặn app:', e.message));
 });
 
 server.on('error', e => {

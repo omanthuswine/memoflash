@@ -24,6 +24,7 @@
       { id: 'work-am', name: 'Làm việc', days: [1, 2, 3, 4, 5], from: '08:00', to: '12:00' },
       { id: 'work-pm', name: 'Làm việc', days: [1, 2, 3, 4, 5], from: '13:00', to: '17:00' },
     ] },
+    appBlock: { enabled: false, apps: [] }, // chặn app trên Windows: apps = [{ exe: 'steam', label: 'Steam' }]
   };
   const PHASE_NAME = { focus: 'Tập trung', short: 'Giải lao ngắn', long: 'Giải lao dài' };
   const WEEKDAY = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -865,6 +866,10 @@
   let blockerOutdated = false;
   let lastBlockSig = '';
   let blockerGuideInit = false;
+  let appBlockState = null; // { supported, installed, running, memMB, log } từ server
+  let appBlockBusy = false;
+  let appBlockFetchedAt = 0;
+  let runningApps = null;
 
   function normalizeDomain(raw) {
     let s = String(raw || '').trim().toLowerCase();
@@ -908,6 +913,7 @@
       endsAt,
       remainingMs,
       schedule: effectiveSchedule(),
+      appBlock: appBlockConfig(),
     };
   }
 
@@ -917,12 +923,20 @@
     study: () => [{ name: 'Học tập', days: [0, 1, 2, 3, 4, 5, 6], from: '20:00', to: '22:00' }],
   };
   // Lịch chặn gửi cho tiện ích = các khung giờ ở đây + các tiết trong Thời khóa biểu có bật "Chặn web"
-  function effectiveSchedule() {
+  function scheduleEntries() {
     const c = cfg();
     const classes = (db.timetable?.items || []).filter(x => x && x.block && x.days?.length)
       .map(x => ({ id: `tt-${x.id}`, name: x.title, days: x.days, from: x.from, to: x.to }));
-    const entries = [...(c.blockSchedule.enabled ? c.blockSchedule.entries : []), ...classes];
-    return { enabled: Boolean(ready && c.blockEnabled && entries.length), entries };
+    return [...(c.blockSchedule.enabled ? c.blockSchedule.entries : []), ...classes];
+  }
+  function effectiveSchedule() {
+    const entries = scheduleEntries();
+    return { enabled: Boolean(ready && cfg().blockEnabled && entries.length), entries };
+  }
+  // Chặn app (chương trình chạy ngầm trên Windows) dùng chung khung giờ, bật/tắt riêng với chặn web
+  function appBlockConfig() {
+    const a = cfg().appBlock;
+    return { enabled: Boolean(ready && a.enabled && a.apps.length), apps: a.apps, entries: scheduleEntries() };
   }
   const scheduleNow = () => window.memoBlockSchedule?.status(effectiveSchedule())
     || { active: false };
@@ -1091,6 +1105,96 @@
         ? `<span class="focus-muted">Gợi ý:</span> ${rest.map(d => `<button type="button" class="rule-idea" data-add-site="${escHtml(d)}">＋ ${escHtml(d)}</button>`).join('')}`
         : '';
     }
+    renderAppBlock();
+  }
+
+  // ── Chặn app trên máy tính (memoflash-appblock: server cài chương trình nhỏ chạy ngầm cùng Windows) ──
+
+  async function appBlockApi(pathName, body) {
+    const r = await fetch(`${SERVER_URL}${pathName}`, body
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+      : { cache: 'no-store' });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || `Lỗi ${r.status}`);
+    return data;
+  }
+
+  function refreshAppBlock(force = false) {
+    if (!isLocalHost() || typeof SERVER_URL === 'undefined' || appBlockBusy) return;
+    if (!force && Date.now() - appBlockFetchedAt < 15000) return;
+    appBlockFetchedAt = Date.now();
+    appBlockApi('/api/appblock').then(st => { appBlockState = st; renderAppBlock(); }).catch(() => {});
+  }
+
+  function renderAppBlock() {
+    const box = $('appBlockBox');
+    if (!box) return;
+    const st = appBlockState;
+    box.classList.toggle('hidden', !st?.supported);
+    if (!st?.supported) return;
+    const a = cfg().appBlock;
+    $('appBlockToggle').checked = Boolean(a.enabled);
+    $('appBlockToggle').disabled = appBlockBusy;
+    $('appBlockBody').classList.toggle('hidden', !a.enabled);
+    const status = $('appBlockStatus');
+    const sched = scheduleNow();
+    const hm = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    status.classList.toggle('sched-warn', Boolean(a.enabled && !appBlockBusy && !(st.installed && st.running)));
+    status.innerHTML = appBlockBusy
+      ? '⏳ Đang cài / cập nhật chương trình chạy ngầm…'
+      : !a.enabled
+        ? 'Đang tắt — không có gì chạy ngầm.'
+        : st.installed && st.running
+          ? `🟢 Đang chạy ngầm, tự bật cùng Windows · RAM ${st.memMB || '<1'} MB${!a.apps.length ? ' · chưa chọn app nào' : !scheduleEntries().length ? ' · chưa có khung giờ chặn nào' : sched.active ? ` · đang trong giờ chặn tới ${hm(sched.endsAt)}` : ''}`
+          : `🟠 Chương trình chặn app chưa chạy trên máy này. <button type="button" class="btn btn-ghost btn-xs" id="appBlockRepair">Cài lại</button>`;
+    $('appBlockList').innerHTML = a.apps.length
+      ? a.apps.map(x => `<span class="blocker-chip" title="${escHtml(x.exe)}.exe"><span>${escHtml(x.label || x.exe)}</span><button type="button" data-rm-app="${escHtml(x.exe)}" title="Bỏ chặn ${escHtml(x.label || x.exe)}">✕</button></span>`).join('')
+      : '<p class="focus-muted">Chưa chọn app nào — bấm “Chọn từ app đang mở” hoặc gõ tên file chạy.</p>';
+    const pick = $('appBlockRunning');
+    if (runningApps) {
+      const rest = runningApps.filter(x => !a.apps.some(y => y.exe === x.exe));
+      pick.innerHTML = rest.length
+        ? rest.map(x => `<button type="button" class="rule-idea" data-add-app="${escHtml(x.exe)}" title="${escHtml(x.title || x.exe)}">＋ ${escHtml(x.label)}</button>`).join('')
+        : '<span class="focus-muted">Không còn app đang mở nào khác.</span>';
+    }
+    pick.classList.toggle('hidden', !runningApps);
+    $('appBlockLog').innerHTML = (st.log || []).filter(l => l.includes('\t')).slice(0, 3).map(l => {
+      const [when, what, label, why] = l.split('\t');
+      return `<div>${escHtml(when.slice(11))} · ${escHtml(what)} <strong>${escHtml(label || '')}</strong>${why && what === 'đã đóng' ? ` (${escHtml(why)})` : ''}</div>`;
+    }).join('');
+  }
+
+  async function setAppBlock(on) {
+    if (appBlockBusy) return;
+    const a = cfg().appBlock;
+    a.enabled = on;
+    saveDB();
+    appBlockBusy = true;
+    renderAppBlock();
+    try {
+      appBlockState = await appBlockApi('/api/appblock', { action: on ? 'install' : 'uninstall', config: appBlockConfig() });
+      showToast(on ? '💻 Đã bật chặn app — chạy ngầm cùng Windows' : 'Đã tắt chặn app, gỡ khỏi khởi động cùng Windows', 'success');
+    } catch (e) {
+      if (on) { a.enabled = false; saveDB(); }
+      showToast(`Không ${on ? 'bật' : 'tắt'} được chặn app: ${e.message}`, 'error');
+    }
+    appBlockBusy = false;
+    appBlockFetchedAt = Date.now();
+    syncBlocker(true);
+    renderAppBlock();
+  }
+
+  function addBlockApp(exe, label) {
+    const name = String(exe || '').trim().split(/[\\/]/).pop().replace(/\.exe$/i, '').trim().toLowerCase();
+    if (!name || /[<>:"|?*]/.test(name)) { showToast('Gõ tên file chạy của app, vd: steam.exe', 'warning'); return false; }
+    const a = cfg().appBlock;
+    if (a.apps.some(x => x.exe === name)) { showToast(`${label || name} đã có trong danh sách`, 'info'); return false; }
+    a.apps.push({ exe: name, label: String(label || name).slice(0, 40) });
+    if (/^(brave|chrome|msedge|firefox|opera|vivaldi|coccoc|browser)$/.test(name)) showToast(`Lưu ý: trong giờ chặn ${label || name} sẽ bị đóng — kể cả MemoFlash nếu đang mở trong đó`, 'warning');
+    saveDB();
+    syncBlocker(true);
+    renderAppBlock();
+    return true;
   }
 
   function addBlockSite(raw) {
@@ -1157,6 +1261,8 @@
     renderTimerUI();
     if (!$('blockScheduleList')?.contains(document.activeElement)) renderSchedule();
     renderBlockerUI();
+    renderAppBlock();
+    refreshAppBlock();
     window.renderFocusPlan?.(); // bảng Kế hoạch + Nguyên tắc (focus-plan.js)
   }
   window.renderFocusView = renderFocusView;
@@ -1357,6 +1463,34 @@
     syncBlocker(true);
   });
   bindSchedule();
+  $('appBlockToggle')?.addEventListener('change', e => setAppBlock(e.target.checked));
+  $('appBlockStatus')?.addEventListener('click', e => { if (e.target.closest('#appBlockRepair')) setAppBlock(true); });
+  $('appBlockList')?.addEventListener('click', e => {
+    const rm = e.target.closest('[data-rm-app]');
+    if (!rm) return;
+    const a = cfg().appBlock;
+    a.apps = a.apps.filter(x => x.exe !== rm.dataset.rmApp);
+    saveDB();
+    syncBlocker(true);
+    renderAppBlock();
+  });
+  $('appBlockPick')?.addEventListener('click', async e => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try { runningApps = (await appBlockApi('/api/appblock/apps')).apps || []; }
+    catch (err) { showToast(`Không lấy được danh sách app: ${err.message}`, 'error'); }
+    btn.disabled = false;
+    renderAppBlock();
+  });
+  $('appBlockRunning')?.addEventListener('click', e => {
+    const add = e.target.closest('[data-add-app]');
+    const x = add && runningApps?.find(y => y.exe === add.dataset.addApp);
+    if (x) addBlockApp(x.exe, x.label);
+  });
+  $('appBlockForm')?.addEventListener('submit', e => {
+    e.preventDefault();
+    if (addBlockApp($('appBlockInput').value)) $('appBlockInput').value = '';
+  });
   $('blockerForm')?.addEventListener('submit', e => {
     e.preventDefault();
     const inp = $('blockerSiteInput');

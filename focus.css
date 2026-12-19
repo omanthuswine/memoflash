@@ -535,3 +535,12 @@
   .focus-time { font-size: 2.4rem; }
   .fs-quote { text-align: left; margin-left: 0; }
 }
+
+/* Chặn app trên máy tính (memoflash-appblock) */
+.appblock-status { margin: .45rem 0 .2rem; font-size: .78rem; color: var(--text-2); line-height: 1.45; }
+.appblock-status.sched-warn { padding: .4rem .55rem; }
+.appblock-status .btn { margin-left: .35rem; }
+#appBlockBody .blocker-sites { margin-top: .4rem; }
+#appBlockRunning { max-height: 9.5rem; overflow-y: auto; }
+.appblock-log { margin-top: .35rem; font-size: .74rem; color: var(--text-3); line-height: 1.5; }
+.appblock-log strong { color: var(--text-2); font-weight: 600; }
