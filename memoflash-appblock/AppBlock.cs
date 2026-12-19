@@ -24,11 +24,10 @@ static class AppBlock
     static string dir, configPath, logPath;
     static DateTime configStamp = DateTime.MinValue;
     static bool enabled, quiet;
-    static int graceSec = 60;
+    static int graceSec = 5;
     static readonly Dictionary<string, string> apps = new Dictionary<string, string>(); // tên tiến trình → tên hiển thị
     static readonly List<Win> wins = new List<Win>();
     static readonly Dictionary<int, DateTime> deadline = new Dictionary<int, DateTime>(); // pid → lúc đóng
-    static readonly HashSet<string> closedOnce = new HashSet<string>(); // mở lại trong cùng giờ chặn → chỉ chờ 10 giây
     static bool blocking;
     static int boxOpen;
 
@@ -80,14 +79,14 @@ static class AppBlock
 
         if (cur == null)
         {
-            if (blocking || reloaded) { blocking = false; deadline.Clear(); closedOnce.Clear(); Trim(); }
+            if (blocking || reloaded) { blocking = false; deadline.Clear(); Trim(); }
             return 60500 - (now.Second * 1000 + now.Millisecond); // ngủ tới đầu phút kế tiếp
         }
 
         blocking = true;
         var warn = new List<string>();
         var seen = new HashSet<int>();
-        DateTime soonest = now.AddSeconds(10);
+        DateTime soonest = now.AddSeconds(5); // trong giờ chặn: 5 giây xem lại một lần
         foreach (Process p in Process.GetProcesses())
         {
             using (p)
@@ -100,15 +99,13 @@ static class AppBlock
                 DateTime at;
                 if (!deadline.TryGetValue(p.Id, out at))
                 {
-                    int grace = closedOnce.Contains(key) ? Math.Min(10, graceSec) : graceSec;
-                    at = now.AddSeconds(grace);
+                    at = now.AddSeconds(graceSec);
                     deadline[p.Id] = at;
                     if (!warn.Contains(label)) warn.Add(label);
                 }
                 else if (now >= at)
                 {
                     Close(p, label, cur.Name);
-                    closedOnce.Add(key);
                     continue;
                 }
                 if (at < soonest) soonest = at;
@@ -136,7 +133,7 @@ static class AppBlock
     {
         if (quiet || Interlocked.CompareExchange(ref boxOpen, 1, 0) != 0) return;
         string text = "Đang trong giờ chặn: " + why + " (tới " + endsAt.ToString("HH:mm") + ").\n\n"
-            + string.Join(", ", labels.ToArray()) + " sẽ tự đóng sau " + graceSec + " giây — lưu lại nếu đang làm dở.\n\n"
+            + string.Join(", ", labels.ToArray()) + " sẽ tự đóng sau " + graceSec + " giây.\n\n"
             + "Đổi giờ chặn hoặc danh sách app trong MemoFlash › Góc học tập.";
         var t = new Thread(() =>
         {
@@ -174,7 +171,7 @@ static class AppBlock
         try { stamp = File.Exists(configPath) ? File.GetLastWriteTimeUtc(configPath) : DateTime.MinValue; } catch { return false; }
         if (stamp == configStamp) return false;
         configStamp = stamp;
-        enabled = false; quiet = false; graceSec = 60; apps.Clear(); wins.Clear();
+        enabled = false; quiet = false; graceSec = 5; apps.Clear(); wins.Clear();
         if (stamp == DateTime.MinValue) return true;
         string[] lines;
         try { lines = File.ReadAllLines(configPath, Encoding.UTF8); } catch { configStamp = DateTime.MinValue; return true; }
